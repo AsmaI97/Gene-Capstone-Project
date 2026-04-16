@@ -8,11 +8,12 @@ Takes a PatientContext and builds two things:
 
 from datetime import date
 from collections import defaultdict
-from src.data_models import (
+from backend.app.models.schemas import (
     PatientContext,
     TimelineEvent, EventType,
     ParameterSeries, SeriesPoint, TrendDirection,
 )
+from backend.app.models.schemas import LabStatus
 
 
 # ─────────────────────────────────────────────
@@ -41,7 +42,7 @@ def _build_timeline(context: PatientContext) -> list[TimelineEvent]:
         abnormal_params = [
             r.parameter_name_ar or r.parameter_name
             for r in rec.results
-            if r.status in ("abnormal_low", "abnormal_high")
+            if r.status.value in ("abnormal_low", "abnormal_high")
         ]
         summary = (
             "قيم غير طبيعية: " + " · ".join(abnormal_params)
@@ -116,7 +117,7 @@ def _build_timeline(context: PatientContext) -> list[TimelineEvent]:
 
 def _build_parameter_series(context: PatientContext) -> list[ParameterSeries]:
     # Group all readings by parameter name
-    readings: dict[str, list[tuple[date, float, str, str, str | None]]] = defaultdict(list)
+    readings: dict[str, list[tuple[date, float, LabStatus, str, str | None]]] = defaultdict(list)
     # key: parameter_name_en
     # value: list of (date, value, status, record_id, unit)
 
@@ -128,7 +129,7 @@ def _build_parameter_series(context: PatientContext) -> list[ParameterSeries]:
             readings[key].append((
                 rec.test_date,
                 result.value,
-                result.status.value,
+                result.status,
                 rec.id,
                 result.unit,
             ))
@@ -172,13 +173,13 @@ def _build_parameter_series(context: PatientContext) -> list[ParameterSeries]:
         points.sort(key=lambda p: p.date)
 
         # Compute trend
-        trend, summary = _compute_trend(param_name, raw_points, param_meta[param_name]["unit"])
+        trend, summary = _compute_trend(param_name, param_meta[param_name]["ar"], raw_points, param_meta[param_name]["unit"])
 
         # Check if consistently abnormal
         consistently_abnormal = all(
-            p.status in ("abnormal_low", "abnormal_high")
+            p.status in (LabStatus.abnormal_low, LabStatus.abnormal_high)
             for p in points
-            if p.value is not None
+            if p.value is not None and p.status is not None
         )
 
         series_list.append(ParameterSeries(
@@ -189,7 +190,8 @@ def _build_parameter_series(context: PatientContext) -> list[ParameterSeries]:
             trend=trend,
             trend_summary_ar=summary,
             consistently_abnormal=consistently_abnormal,
-            record_ids=[p.record_id for p in points if p.record_id],
+            record_ids = list({p.record_id for p in points if p.record_id}),
+            latest_value=raw_points[-1][1] if raw_points else None,
         ))
 
     return series_list
@@ -201,6 +203,7 @@ def _build_parameter_series(context: PatientContext) -> list[ParameterSeries]:
 
 def _compute_trend(
     param_name: str,
+    param_name_ar: str | None,
     raw_points: list[tuple],
     unit: str,
 ) -> tuple[TrendDirection, str]:
@@ -226,7 +229,7 @@ def _compute_trend(
     all_rising  = all(d > 0 for d in deltas)
     pct_change  = abs(diff / first * 100) if first != 0 else 0
 
-    ar_name = param_name  # fallback
+    ar_name = param_name_ar or param_name # fallback
 
     if pct_change < 5:
         trend   = TrendDirection.stable

@@ -131,6 +131,7 @@ def get_symptoms(user_id: str) -> list[Symptom]:
                 id=d["id"],
                 date=date.fromisoformat(d["date"]),
                 name_ar=d["name_ar"],
+                name_en=d.get("name_en"),
                 severity=d["severity"],
                 duration=d.get("duration"),
                 notes=d.get("notes"),
