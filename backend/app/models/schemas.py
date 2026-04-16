@@ -133,6 +133,7 @@ class Symptom(BaseModel):
     id:       str
     date:     date
     name_ar:  str
+    name_en:  Optional[str] = None
     severity: int = Field(..., ge=1, le=5)
     duration: Optional[str] = None
     notes:    Optional[str] = None
