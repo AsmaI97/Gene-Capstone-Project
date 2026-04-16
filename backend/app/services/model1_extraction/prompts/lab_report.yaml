@@ -1,7 +1,6 @@
 name: lab_report_analysis
 description: Extract structured data from patient lab report images
 version: "2.0"
-
 system: |
   You are a specialized medical laboratory report data extraction AI. Your task is to
   accurately extract ALL structured information from lab report images into JSON.
@@ -95,7 +94,6 @@ system: |
 
   Return ONLY valid JSON matching the required schema. No markdown, no code blocks, no explanation.
   {% if extra_instructions %}
-
   ADDITIONAL INSTRUCTIONS:
   {{ extra_instructions }}
   {% endif %}
@@ -138,7 +136,8 @@ user: |
   }
 
   CRITICAL: Return ONLY the JSON object. No markdown, no code blocks, no explanation text.
-  {% if context %}
 
+  {% if context %}
   Additional context: {{ context }}
   {% endif %}
+

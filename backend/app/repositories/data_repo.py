@@ -215,3 +215,45 @@ def get_patient_context(user_id: str) -> PatientContext | None:
         family_conditions=get_family_conditions(user_id),
         previous_insights=get_previous_insights(user_id),
     )
+
+
+def insert_lab_records(user_id: str, records: list[LabRecord]) -> None:
+    """
+    Store extracted lab records into Supabase.
+
+    Schema expectation (aligned with get_lab_records()):
+      - lab_records table columns: id, user_id, lab_name, test_date, test_type, results
+      - results: JSON array of dicts containing keys expected by LabResult construction
+    """
+    if not records:
+        return
+
+    sb = get_supabase()
+
+    rows: list[dict] = []
+    for rec in records:
+        rows.append(
+            {
+                "id": rec.id,
+                "user_id": user_id,
+                "lab_name": rec.lab_name,
+                "test_date": rec.test_date.isoformat(),
+                "test_type": rec.test_type,
+                "results": [
+                    {
+                        "parameter_name": r.parameter_name,
+                        "parameter_name_ar": r.parameter_name_ar,
+                        "value": r.value,
+                        "unit": r.unit,
+                        "reference_range_low": r.reference_range_low,
+                        "reference_range_high": r.reference_range_high,
+                        "status": r.status.value,
+                        "deviation_pct": r.deviation_pct,
+                        "is_critical": r.is_critical,
+                    }
+                    for r in rec.results
+                ],
+            }
+        )
+
+    sb.table("lab_records").insert(rows).execute()
