@@ -29,6 +29,7 @@
 
 import sys
 import os
+import asyncio
 
 # يضيف backend/ للـ path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'backend'))
@@ -36,8 +37,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'backend'))
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from backend.app.api.routes import router
+from backend.app.services.reminder_engine import dispatch_due_medication_reminders
 
 app = FastAPI(title="Sehhati API", version="1.0")
+app.state.reminder_scheduler_task = None
 
 app.add_middleware(
     CORSMiddleware,
@@ -51,6 +54,35 @@ app.include_router(router)
 @app.get("/")
 def root():
     return {"status": "ok", "message": "Sehhati API"}
+
+
+async def _reminder_scheduler_loop():
+    while True:
+        try:
+            dispatch_due_medication_reminders(source="scheduler")
+        except Exception as exc:
+            print(f"[reminder-scheduler] dispatch failed: {exc}")
+        await asyncio.sleep(60)
+
+
+@app.on_event("startup")
+async def start_reminder_scheduler():
+    if app.state.reminder_scheduler_task is None:
+        app.state.reminder_scheduler_task = asyncio.create_task(_reminder_scheduler_loop())
+        print("[reminder-scheduler] started (checks every 60s)")
+
+
+@app.on_event("shutdown")
+async def stop_reminder_scheduler():
+    task = app.state.reminder_scheduler_task
+    if task:
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+        print("[reminder-scheduler] stopped")
+    app.state.reminder_scheduler_task = None
 
 
 
