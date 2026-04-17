@@ -1348,9 +1348,9 @@
     <!-- ── MODAL: ADD FAMILY ── -->
     <div class="overlay" id="m-fam">
         <div class="modal">
-            <div class="modal-title">إضافة تاريخ عائلي</div>
-            <div class="modal-sub">يُحفظ مباشرة في Supabase</div>
-            <div class="api-tag"><span class="api-method post">POST</span>/family/{user_id}</div>
+            <div class="modal-title" id="f-modal-title">إضافة تاريخ عائلي</div>
+            <div class="modal-sub" id="f-modal-sub">يُحفظ مباشرة في Supabase</div>
+            <div class="api-tag"><span class="api-method post" id="f-api-method">POST</span><span id="f-api-path">/family/{user_id}</span></div>
             <div class="form-grid">
                 <div class="form-row">
                     <label class="form-label">فرد العائلة *</label>
@@ -1377,9 +1377,20 @@
                 <label class="form-label">المرض بالإنجليزي</label>
                 <input class="form-input" id="f-cond-en" placeholder="Type 2 Diabetes, Hypertension..." dir="ltr">
             </div>
+            <div class="form-row">
+                <label class="form-label">حالة الحالة المرضية</label>
+                <select class="form-select" id="f-status">
+                    <option value="active">active</option>
+                    <option value="resolved">resolved</option>
+                </select>
+            </div>
+            <div class="form-row">
+                <label class="form-label">اقتراحات أمراض وراثية (اختر للتعبئة)</label>
+                <div class="pills" id="f-condition-cards"></div>
+            </div>
             <div class="form-actions">
                 <button class="btn btn-ghost" onclick="closeModal('m-fam')">إلغاء</button>
-                <button class="btn btn-primary" id="btn-add-fam" onclick="addFamilyCondition()">👨‍👩‍👦 إضافة</button>
+                <button class="btn btn-primary" id="btn-add-fam" onclick="saveFamilyCondition()">👨‍👩‍👦 حفظ</button>
             </div>
         </div>
     </div>
@@ -1549,8 +1560,9 @@
                                     <div class="chat-hname">المساعد الصحي</div>
                                     <div class="chat-hstatus">● يعرف سجلك كاملاً</div>
                                 </div>
+                                <button class="btn btn-primary" style="margin-right:auto" onclick="generateDoctorReport()">📄 Generate Doctor Report</button>
                                 <div
-                                    style="margin-right:auto;font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--text3)">
+                                    style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--text3)">
                                     claude-sonnet-4-6</div>
                             </div>
                             <div class="chat-msgs" id="chat-msgs">
@@ -1596,8 +1608,21 @@
         let REFRESH_TOKEN = localStorage.getItem('refresh_token') || ''
         let CURRENT_PROFILE = null
         let TODAY_ADHERENCE_MAP = {}
+        let FAMILY_BY_ID = {}
+        let EDITING_FAMILY_ID = null
         let RESET_ACCESS_TOKEN = ''
         let sevSel = 1
+
+        const HERITABLE_CONDITIONS = [
+            { ar: 'سكري النوع الثاني', en: 'Type 2 Diabetes' },
+            { ar: 'ارتفاع ضغط الدم', en: 'Hypertension' },
+            { ar: 'ارتفاع الكوليسترول', en: 'Hyperlipidemia' },
+            { ar: 'أمراض القلب التاجية', en: 'Coronary Artery Disease' },
+            { ar: 'قصور الغدة الدرقية', en: 'Hypothyroidism' },
+            { ar: 'الربو', en: 'Asthma' },
+            { ar: 'الأنيميا', en: 'Anemia' },
+            { ar: 'هشاشة العظام', en: 'Osteoporosis' },
+        ]
 
         // ══════════════════════════════════════════════════════
         // API HELPERS
@@ -1865,9 +1890,9 @@
             dashboard: `<button class="btn btn-ghost" onclick="openModal('m-sym')">+ عرض</button><button class="btn btn-primary" onclick="openModal('m-med')">+ دواء</button>`,
             medications: `<button class="btn btn-primary" onclick="openModal('m-med')">+ إضافة دواء</button>`,
             symptoms: `<button class="btn btn-primary" onclick="openModal('m-sym')">+ تسجيل عرض</button>`,
-            family: `<button class="btn btn-primary" onclick="openModal('m-fam')">+ إضافة عائلي</button>`,
+            family: `<button class="btn btn-primary" onclick="openFamilyModalForMember('father')">+ إضافة عائلي</button>`,
             records: `<button class="btn btn-primary">📁 رفع تحليل</button>`,
-            timeline: '', chat: ''
+            timeline: '', chat: `<button class="btn btn-primary" onclick="generateDoctorReport()">📄 Generate Doctor Report</button>`
         }
 
         function go(pageId, navEl) {
@@ -2023,6 +2048,8 @@
             const container = document.getElementById('fam-content')
             try {
                 const fam = await api('GET', `/family/${UID}`)
+                FAMILY_BY_ID = {}
+                fam.forEach(item => { FAMILY_BY_ID[item.id] = item })
                 const memberLabel = {
                     father: 'الأب', mother: 'الأم',
                     paternal_grandfather: 'الجد (أب)', paternal_grandmother: 'الجدة (أب)',
@@ -2043,11 +2070,11 @@
                 html += `<div class="fam-level">`
                 gps.forEach(m => {
                     const data = grouped[m] || []
-                    html += `<div class="fam-node ${data.length ? 'has-data' : ''}">
+                    html += `<div class="fam-node ${data.length ? 'has-data' : ''}" onclick="openFamilyModalForMember('${m}')">
         <div class="fn-rel">${memberLabel[m]}</div>
         <div class="fn-name" style="font-size:11px">${memberLabel[m]}</div>
-        ${data.map(d => `<div class="fn-cond">${d.condition_ar}${d.onset_age ? ' (' + d.onset_age + ')' : ''}</div>`).join('')}
-        ${!data.length ? `<div class="fn-add" onclick="openModal('m-fam')">+ أضف</div>` : ''}
+        ${data.map(d => `<div class="fn-cond">${d.condition_ar}${d.onset_age ? ' (' + d.onset_age + ')' : ''} · ${d.status || 'active'} <button class="med-btn" style="margin-right:4px;padding:1px 6px;background:var(--bg4);color:var(--text2)" onclick="event.stopPropagation();openFamilyEdit('${d.id}')">✎</button></div>`).join('')}
+        ${!data.length ? `<div class="fn-add">+ أضف</div>` : ''}
       </div>`
                 })
                 html += `</div><div class="fam-line"></div>`
@@ -2056,11 +2083,11 @@
                 html += `<div class="fam-level">`
                     ;['father', 'mother'].forEach(m => {
                         const data = grouped[m] || []
-                        html += `<div class="fam-node ${data.length ? 'has-data' : ''}">
+                        html += `<div class="fam-node ${data.length ? 'has-data' : ''}" onclick="openFamilyModalForMember('${m}')">
         <div class="fn-rel">${memberLabel[m]}</div>
         <div class="fn-name">${memberLabel[m]}</div>
-        ${data.map(d => `<div class="fn-cond">${d.condition_ar}${d.onset_age ? ' (' + d.onset_age + ')' : ''}</div>`).join('')}
-        ${!data.length ? `<div class="fn-add" onclick="openModal('m-fam')">+ أضف</div>` : ''}
+        ${data.map(d => `<div class="fn-cond">${d.condition_ar}${d.onset_age ? ' (' + d.onset_age + ')' : ''} · ${d.status || 'active'} <button class="med-btn" style="margin-right:4px;padding:1px 6px;background:var(--bg4);color:var(--text2)" onclick="event.stopPropagation();openFamilyEdit('${d.id}')">✎</button></div>`).join('')}
+        ${!data.length ? `<div class="fn-add">+ أضف</div>` : ''}
       </div>`
                     })
                 html += `</div><div class="fam-line"></div>`
@@ -2080,10 +2107,70 @@
       </div>`
                 }
 
-                html += `<div style="margin-top:12px"><button class="btn btn-ghost" onclick="openModal('m-fam')">+ إضافة حالة مرضية عائلية</button></div>`
+                html += `<div style="margin-top:12px"><button class="btn btn-ghost" onclick="openFamilyModalForMember('father')">+ إضافة حالة مرضية عائلية</button></div>`
                 container.innerHTML = html
+                renderFamilyConditionCards()
             } catch (e) {
                 container.innerHTML = `<div class="empty"><div class="empty-text" style="color:var(--red)">تعذّر التحميل</div></div>`
+            }
+        }
+
+        function renderFamilyConditionCards() {
+            const holder = document.getElementById('f-condition-cards')
+            if (!holder) return
+            holder.innerHTML = HERITABLE_CONDITIONS.map(c => `
+      <button class="med-btn" style="background:var(--purple2);color:var(--purple);margin-bottom:4px" onclick="applyFamilyConditionCard('${c.ar}','${c.en}')">${c.ar}</button>
+    `).join('')
+        }
+
+        function openFamilyModalForMember(member) {
+            resetFamilyForm()
+            document.getElementById('f-member').value = member
+            openModal('m-fam')
+        }
+
+        function openFamilyEdit(famId) {
+            const row = FAMILY_BY_ID[famId]
+            if (!row) return
+            EDITING_FAMILY_ID = famId
+            document.getElementById('f-member').value = row.member || 'father'
+            document.getElementById('f-age').value = row.onset_age || ''
+            document.getElementById('f-cond-ar').value = row.condition_ar || ''
+            document.getElementById('f-cond-en').value = row.condition_en || ''
+            document.getElementById('f-status').value = row.status || 'active'
+            document.getElementById('f-modal-title').textContent = 'تحديث تاريخ عائلي'
+            document.getElementById('f-modal-sub').textContent = 'حدّث الحالة وأعد حساب التقييم'
+            document.getElementById('f-api-method').textContent = 'PATCH'
+            document.getElementById('f-api-path').textContent = '/family/{fam_id}'
+            document.getElementById('btn-add-fam').textContent = '💾 تحديث'
+            openModal('m-fam')
+        }
+
+        function resetFamilyForm() {
+            EDITING_FAMILY_ID = null
+            document.getElementById('f-member').value = 'father'
+            document.getElementById('f-age').value = ''
+            document.getElementById('f-cond-ar').value = ''
+            document.getElementById('f-cond-en').value = ''
+            document.getElementById('f-status').value = 'active'
+            document.getElementById('f-modal-title').textContent = 'إضافة تاريخ عائلي'
+            document.getElementById('f-modal-sub').textContent = 'يُحفظ مباشرة في Supabase'
+            document.getElementById('f-api-method').textContent = 'POST'
+            document.getElementById('f-api-path').textContent = '/family/{user_id}'
+            document.getElementById('btn-add-fam').textContent = '👨‍👩‍👦 حفظ'
+        }
+
+        function applyFamilyConditionCard(ar, en) {
+            document.getElementById('f-cond-ar').value = ar
+            document.getElementById('f-cond-en').value = en
+        }
+
+        async function refreshFamilyRiskInsights() {
+            try {
+                await api('POST', `/insights/run/${UID}`)
+                loadDashboard()
+            } catch (e) {
+                // keep family flow non-blocking if model call fails
             }
         }
 
@@ -2275,11 +2362,12 @@
             }
         }
 
-        async function addFamilyCondition() {
+        async function saveFamilyCondition() {
             const member = document.getElementById('f-member').value
             const age = document.getElementById('f-age').value
             const condAr = document.getElementById('f-cond-ar').value.trim()
             const condEn = document.getElementById('f-cond-en').value.trim()
+            const status = document.getElementById('f-status').value
 
             if (!condAr) {
                 toast('اسم المرض مطلوب', true)
@@ -2291,20 +2379,26 @@
             btn.innerHTML = '<div class="loading"></div> جاري الحفظ...'
 
             try {
-                const res = await api('POST', `/family/${UID}`, {
-                    member, condition_ar: condAr,
+                const payload = {
+                    member,
+                    condition_ar: condAr,
                     condition_en: condEn || null,
-                    onset_age: age ? parseInt(age) : null
-                })
+                    onset_age: age ? parseInt(age, 10) : null,
+                    status,
+                }
+                const res = EDITING_FAMILY_ID
+                    ? await api('PATCH', `/family/${EDITING_FAMILY_ID}`, payload)
+                    : await api('POST', `/family/${UID}`, payload)
                 closeModal('m-fam')
                 toast(`✓ ${res.message}`)
-                    ;['f-age', 'f-cond-ar', 'f-cond-en'].forEach(id => document.getElementById(id).value = '')
+                resetFamilyForm()
                 loadFamily()
+                refreshFamilyRiskInsights()
             } catch (e) {
                 toast(`فشل: ${e.message}`, true)
             } finally {
                 btn.disabled = false
-                btn.innerHTML = '👨‍👩‍👦 إضافة'
+                btn.innerHTML = EDITING_FAMILY_ID ? '💾 تحديث' : '👨‍👩‍👦 حفظ'
             }
         }
 
@@ -2327,6 +2421,7 @@
         }
         function closeModal(id) {
             document.getElementById(id).classList.remove('open')
+            if (id === 'm-fam') resetFamilyForm()
         }
         document.querySelectorAll('.overlay').forEach(o => {
             o.addEventListener('click', e => { if (e.target === o) o.classList.remove('open') })
@@ -2338,6 +2433,35 @@
         // ══════════════════════════════════════════════════════
         // CHAT
         // ══════════════════════════════════════════════════════
+        async function generateDoctorReport() {
+            const tab = window.open('', '_blank')
+            if (!tab) {
+                toast('تعذر فتح تبويب جديد — اسمح بفتح النوافذ المنبثقة', true)
+                return
+            }
+            tab.document.write('<div style="font-family:Arial;padding:24px">Generating doctor report PDF...</div>')
+            try {
+                const headers = {}
+                if (ACCESS_TOKEN) headers.Authorization = `Bearer ${ACCESS_TOKEN}`
+                const response = await fetch(`${API}/reports/doctor/${UID}/pdf`, {
+                    method: 'GET',
+                    headers,
+                })
+                if (!response.ok) {
+                    const err = await response.json().catch(() => ({}))
+                    throw new Error(err.detail || `HTTP ${response.status}`)
+                }
+                const blob = await response.blob()
+                const blobUrl = URL.createObjectURL(blob)
+                tab.location.href = blobUrl
+                setTimeout(() => URL.revokeObjectURL(blobUrl), 120000)
+                toast('✓ تم توليد PDF طبي وفتحه في تبويب جديد')
+            } catch (e) {
+                tab.close()
+                toast(`فشل إنشاء PDF التقرير: ${e.message}`, true)
+            }
+        }
+
         const chatMap = {
             'تغير': 'بناءً على آخر تحليلين: HbA1c ارتفع من 5.9 إلى 6.3% وVitamin D انخفض من 15 إلى 12. كلا الاتجاهين مستمر.',
             'hba1c': 'HbA1c الحالي (6.3%) في منطقة pre-diabetes. تصاعد من 5.6 → 5.9 → 6.3 خلال سنة.',

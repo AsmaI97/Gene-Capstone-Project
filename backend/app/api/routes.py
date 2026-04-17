@@ -162,6 +162,29 @@ class CreateFamilyConditionRequest(BaseModel):
     status:       str = "active"
 
 
+class UpdateFamilyConditionRequest(BaseModel):
+    member: Optional[str] = None
+    condition_ar: Optional[str] = None
+    condition_en: Optional[str] = None
+    onset_age: Optional[int] = None
+    status: Optional[str] = None
+
+
+def _recalculate_family_risk(user_id: str) -> dict:
+    """
+    Re-run current AI insights pipeline to refresh family-linked risk context.
+    """
+    try:
+        result = run_insights_pipeline(user_id)
+        return {
+            "ok": True,
+            "saved": result.get("saved", 0),
+            "raw": result.get("raw", 0),
+        }
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)}
+
+
 # ═══════════════════════════════════════════════════════
 # ── 1. USERS ──────────────────────────────────────────
 # ═══════════════════════════════════════════════════════
@@ -770,7 +793,51 @@ def add_family_condition(
     if not res.data:
         raise HTTPException(status_code=500, detail="فشل إضافة الحالة العائلية")
 
-    return {"fam_id": fam_id, "message": f"تم إضافة {body.condition_ar}"}
+    recalc = _recalculate_family_risk(user_id)
+    return {
+        "fam_id": fam_id,
+        "message": f"تم إضافة {body.condition_ar}",
+        "risk_recalculated": recalc,
+    }
+
+
+@router.patch("/family/{fam_id}")
+def update_family_condition(
+    fam_id: str,
+    body: UpdateFamilyConditionRequest,
+    current_user_id: str = Depends(get_current_user_id),
+):
+    """
+    تحديث حالة مرضية عائلية (العضو/المرض/العمر/الحالة).
+    PATCH /family/{fam_id}
+    """
+    if not row_belongs_to_user("family_conditions", fam_id, current_user_id):
+        raise HTTPException(status_code=404, detail="Family condition not found")
+
+    patch: dict = {}
+    if body.member is not None:
+        patch["member"] = body.member
+    if body.condition_ar is not None:
+        patch["condition_ar"] = body.condition_ar
+    if body.condition_en is not None:
+        patch["condition_en"] = body.condition_en
+    if body.onset_age is not None:
+        patch["onset_age"] = body.onset_age
+    if body.status is not None:
+        patch["status"] = body.status
+
+    if not patch:
+        raise HTTPException(status_code=400, detail="No update fields provided")
+
+    sb = get_supabase()
+    sb.table("family_conditions").update(patch).eq("id", fam_id).execute()
+    recalc = _recalculate_family_risk(current_user_id)
+    return {
+        "fam_id": fam_id,
+        "message": "تم تحديث الحالة العائلية",
+        "updates": patch,
+        "risk_recalculated": recalc,
+    }
 
 
 @router.delete("/family/{fam_id}")
@@ -782,8 +849,20 @@ def delete_family_condition(fam_id: str, current_user_id: str = Depends(get_curr
     if not row_belongs_to_user("family_conditions", fam_id, current_user_id):
         raise HTTPException(status_code=404, detail="Family condition not found")
     sb = get_supabase()
+    row = (
+        sb.table("family_conditions")
+        .select("user_id")
+        .eq("id", fam_id)
+        .limit(1)
+        .execute()
+    )
+    owner_id = row.data[0]["user_id"] if row.data else current_user_id
     sb.table("family_conditions").delete().eq("id", fam_id).execute()
-    return {"message": "تم الحذف"}
+    recalc = _recalculate_family_risk(owner_id)
+    return {
+        "message": "تم الحذف",
+        "risk_recalculated": recalc,
+    }
 
 
 # ═══════════════════════════════════════════════════════

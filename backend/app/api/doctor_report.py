@@ -1,18 +1,39 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 
-from app.services.doctor_report_service import DoctorReportService
+from app.api.auth_dependencies import get_current_user_id, require_same_user
+from app.services.doc_repo_service import DoctorReportService
 
 router = APIRouter(prefix="/reports", tags=["Reports"])
 
 
-@router.post("/doctor")
-async def generate_doctor_report():
+@router.get("/doctor/{user_id}/preview")
+def preview_doctor_report(
+    user_id: str,
+    current_user_id: str = Depends(get_current_user_id),
+):
+    require_same_user(user_id, current_user_id)
     service = DoctorReportService()
-    pdf_bytes = await service.generate_doctor_report(user_id="demo-user")
+    try:
+        return service.build_payload(user_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get("/doctor/{user_id}/pdf")
+def generate_doctor_report_pdf(
+    user_id: str,
+    current_user_id: str = Depends(get_current_user_id),
+):
+    require_same_user(user_id, current_user_id)
+    service = DoctorReportService()
+    try:
+        pdf_bytes = service.generate_doctor_report(user_id=user_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
-        headers={"Content-Disposition": 'inline; filename="doctor-report.pdf"'},
+        headers={"Content-Disposition": f'inline; filename="doctor-report-{user_id}.pdf"'},
     )
