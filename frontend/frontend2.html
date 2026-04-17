@@ -842,6 +842,31 @@
             line-height: 1.6
         }
 
+        .msg-body p {
+            margin: 0 0 6px 0
+        }
+
+        .msg-body p:last-child {
+            margin-bottom: 0
+        }
+
+        .source-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            margin-top: 6px
+        }
+
+        .source-pill {
+            font-size: 9px;
+            font-family: 'JetBrains Mono', monospace;
+            padding: 2px 7px;
+            border-radius: 999px;
+            border: 1px solid rgba(88, 166, 255, .25);
+            background: rgba(88, 166, 255, .08);
+            color: var(--blue)
+        }
+
         .msg.u {
             background: var(--green3);
             border: 1px solid rgba(63, 185, 80, .18);
@@ -1547,11 +1572,9 @@
                     <div class="chat-wrap">
                         <div class="chat-sugg">
                             <div class="cs-title">أسئلة مقترحة</div>
-                            <div class="cs-chip" onclick="sendSugg(this)">ما الذي تغير منذ آخر تحليل؟</div>
-                            <div class="cs-chip" onclick="sendSugg(this)">هل HbA1c في تحسن؟</div>
-                            <div class="cs-chip" onclick="sendSugg(this)">ما خطر السكري عندي؟</div>
-                            <div class="cs-chip" onclick="sendSugg(this)">متى أجدد Metformin؟</div>
-                            <div class="cs-chip" onclick="sendSugg(this)">ما تأثير فيتامين D؟</div>
+                            <div id="chat-suggestions">
+                                <div class="cs-chip" onclick="sendSugg(this)">ما الذي تغير منذ آخر تحليل؟</div>
+                            </div>
                         </div>
                         <div class="chat-box">
                             <div class="chat-head">
@@ -1915,6 +1938,10 @@
             if (pageId === 'family') loadFamily()
             if (pageId === 'records') loadRecords()
             if (pageId === 'timeline') loadTimeline()
+            if (pageId === 'chat') {
+                loadChatSuggestions()
+                loadChatHistory()
+            }
         }
 
         // ── DASHBOARD ──────────────────────────────────────────
@@ -2462,15 +2489,63 @@
             }
         }
 
-        const chatMap = {
-            'تغير': 'بناءً على آخر تحليلين: HbA1c ارتفع من 5.9 إلى 6.3% وVitamin D انخفض من 15 إلى 12. كلا الاتجاهين مستمر.',
-            'hba1c': 'HbA1c الحالي (6.3%) في منطقة pre-diabetes. تصاعد من 5.6 → 5.9 → 6.3 خلال سنة.',
-            'سكري': 'خطر السكري النوع الثاني مرتفع: HbA1c 6.3% + الأب مصاب (45) + الجد (55) + عمرك 42.',
-            'metformin': 'Metformin 500mg بدأ فبراير 2024. يُؤخذ مع الأكل. راجع موعد التجديد.',
-            'فيتامين': 'Vitamin D = 12 ng/mL — منخفض. انخفض رغم المكملات. قد يكون مرتبطاً بقصور الغدة.',
+        let CHAT_SESSION_ID = localStorage.getItem('chat_session_id') || null
+
+        function formatAssistantText(text) {
+            const safe = (text || '').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+            const blocks = safe
+                .split('\n')
+                .map(line => line.trim())
+                .filter(Boolean)
+                .map(line => `<p>${line}</p>`)
+                .join('')
+            return blocks || '<p>لا توجد إجابة.</p>'
         }
 
-        function sendChat() {
+        function renderAssistantMessage(text, sourceIds = []) {
+            const sourceHtml = sourceIds.length
+                ? `<div class="source-pills">${sourceIds.map(id => `<span class="source-pill">${id}</span>`).join('')}</div>`
+                : ''
+            return `<div class="msg-body">${formatAssistantText(text)}${sourceHtml}</div>`
+        }
+
+        async function loadChatSuggestions() {
+            try {
+                const res = await api('GET', `/ai/chat/suggestions/${UID}`)
+                const holder = document.getElementById('chat-suggestions')
+                const suggestions = (res.suggestions || []).slice(0, 6)
+                holder.innerHTML = suggestions
+                    .map(s => `<div class="cs-chip" onclick="sendSugg(this)">${s}</div>`)
+                    .join('')
+            } catch (e) {
+                // keep fallback chip
+            }
+        }
+
+        async function loadChatHistory() {
+            try {
+                const rows = await api('GET', `/ai/chat/history/${UID}?limit=12`)
+                const container = document.getElementById('chat-msgs')
+                if (!Array.isArray(rows) || !rows.length) return
+                const ordered = [...rows].reverse()
+                container.innerHTML = ''
+                ordered.forEach(row => {
+                    const msg = document.createElement('div')
+                    msg.className = row.role === 'assistant' ? 'msg ai' : 'msg u'
+                    if (row.role === 'assistant') {
+                        msg.innerHTML = renderAssistantMessage(row.text, row.cited_record_ids || [])
+                    } else {
+                        msg.textContent = row.text
+                    }
+                    container.appendChild(msg)
+                })
+                container.scrollTop = container.scrollHeight
+            } catch (e) {
+                // no-op
+            }
+        }
+
+        async function sendChat() {
             const input = document.getElementById('chat-in')
             const text = input.value.trim()
             if (!text) return
@@ -2480,19 +2555,26 @@
             uMsg.textContent = text
             container.appendChild(uMsg)
             input.value = ''
+            const pending = document.createElement('div')
+            pending.className = 'msg ai'
+            pending.innerHTML = '<div class="msg-body"><p>أحلل سجلاتك الآن...</p></div>'
+            container.appendChild(pending)
+            container.scrollTop = container.scrollHeight
 
-            setTimeout(() => {
-                const aiMsg = document.createElement('div')
-                aiMsg.className = 'msg ai'
-                const lower = text.toLowerCase()
-                let resp = 'بناءً على سجلاتك، لا أجد معلومات كافية للإجابة. اسأل بتفصيل أكثر.'
-                for (const [k, v] of Object.entries(chatMap)) {
-                    if (lower.includes(k)) { resp = v; break }
-                }
-                aiMsg.innerHTML = `${resp}<div class="msg-src">rec_001 · rec_002 · rec_003</div>`
-                container.appendChild(aiMsg)
-                container.scrollTop = container.scrollHeight
-            }, 600)
+            try {
+                const res = await api('POST', `/ai/chat/${UID}`, {
+                    question: text,
+                    session_id: CHAT_SESSION_ID,
+                })
+                CHAT_SESSION_ID = res.session_id || CHAT_SESSION_ID
+                if (CHAT_SESSION_ID) localStorage.setItem('chat_session_id', CHAT_SESSION_ID)
+                pending.innerHTML = renderAssistantMessage(res.response_text, res.cited_record_ids || [])
+            } catch (e) {
+                pending.innerHTML = renderAssistantMessage(
+                    `أعتذر، لم أتمكن من الإجابة الآن. ${e.message || ''}`,
+                    []
+                )
+            }
             container.scrollTop = container.scrollHeight
         }
 

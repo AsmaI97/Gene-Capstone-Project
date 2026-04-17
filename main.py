@@ -38,6 +38,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from backend.app.api.routes import router
 from backend.app.api.doctor_report import router as doctor_report_router
+from backend.app.api.model2_routes import model2_router
 from backend.app.services.reminder_engine import dispatch_due_medication_reminders
 
 app = FastAPI(title="Sehhati API", version="1.0")
@@ -52,6 +53,7 @@ app.add_middleware(
 
 app.include_router(router)
 app.include_router(doctor_report_router)
+app.include_router(model2_router)
 
 @app.get("/")
 def root():

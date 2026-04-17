@@ -37,7 +37,16 @@ def run_chat_pipeline(
     context = build_context(user_id)
     if not context:
         return {
+            "error": "user_not_found",
             "response_text": "لم يتم العثور على بياناتك.",
+            "cited_record_ids": [],
+            "findings": [],
+        }
+
+    if len(context.lab_records) == 0 and len(context.medications) == 0:
+        return {
+            "error": "insufficient_data",
+            "response_text": "تحتاج المحادثة إلى تحليل واحد أو دواء واحد على الأقل.",
             "cited_record_ids": [],
             "findings": [],
         }
@@ -66,6 +75,7 @@ def run_chat_pipeline(
         "cited_record_ids": response.cited_record_ids,
         "findings":         [f.model_dump() for f in response.findings],
         "is_valid":         response.is_valid,
+        "rejection_reason": response.rejection_reason,
         "session_id":       session_id,
         "message_id":       msg_id,
     }

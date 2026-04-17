@@ -10,12 +10,13 @@ Endpoints:
   GET  /ai/chat/suggestions/{user_id}  ← أسئلة مقترحة
 """
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from typing import Optional
 
 from app.pipeline.chat_pipeline import run_chat_pipeline, run_index_pipeline
 from app.repositories.data_repo import get_supabase
+from app.api.auth_dependencies import get_current_user_id, require_same_user
 
 model2_router = APIRouter(prefix="/ai", tags=["Model 2 — RAG Chat"])
 
@@ -32,7 +33,11 @@ class ChatRequest(BaseModel):
 # ═══════════════════════════════════════════════════════════
 
 @model2_router.post("/chat/{user_id}")
-def chat(user_id: str, body: ChatRequest):
+def chat(
+    user_id: str,
+    body: ChatRequest,
+    current_user_id: str = Depends(get_current_user_id),
+):
     """
     يستقبل سؤال المستخدم ويشغّل الـ pipeline كاملاً.
 
@@ -51,6 +56,7 @@ def chat(user_id: str, body: ChatRequest):
       "message_id": "uuid"
     }
     """
+    require_same_user(user_id, current_user_id)
     if not body.question.strip():
         raise HTTPException(status_code=400, detail="السؤال فارغ")
 
@@ -59,6 +65,11 @@ def chat(user_id: str, body: ChatRequest):
         question=body.question,
         session_id=body.session_id,
     )
+    if "error" in result:
+        if result["error"] == "user_not_found":
+            raise HTTPException(status_code=404, detail=result["response_text"])
+        if result["error"] == "insufficient_data":
+            raise HTTPException(status_code=400, detail=result["response_text"])
     return result
 
 
@@ -67,13 +78,17 @@ def chat(user_id: str, body: ChatRequest):
 # ═══════════════════════════════════════════════════════════
 
 @model2_router.post("/embeddings/index/{user_id}")
-def index_embeddings(user_id: str):
+def index_embeddings(
+    user_id: str,
+    current_user_id: str = Depends(get_current_user_id),
+):
     """
     يبني embeddings لكل سجلات المستخدم.
     يُستدعى عند رفع تحليل جديد أو إضافة بيانات.
 
     POST /ai/embeddings/index/{user_id}
     """
+    require_same_user(user_id, current_user_id)
     result = run_index_pipeline(user_id)
 
     if "error" in result:
@@ -87,11 +102,16 @@ def index_embeddings(user_id: str):
 # ═══════════════════════════════════════════════════════════
 
 @model2_router.get("/chat/history/{user_id}")
-def get_chat_history(user_id: str, limit: int = 20):
+def get_chat_history(
+    user_id: str,
+    limit: int = 20,
+    current_user_id: str = Depends(get_current_user_id),
+):
     """
     جلب سجل المحادثات.
     GET /ai/chat/history/{user_id}?limit=20
     """
+    require_same_user(user_id, current_user_id)
     try:
         sb  = get_supabase()
         res = (
@@ -112,11 +132,15 @@ def get_chat_history(user_id: str, limit: int = 20):
 # ═══════════════════════════════════════════════════════════
 
 @model2_router.get("/chat/suggestions/{user_id}")
-def get_suggestions(user_id: str):
+def get_suggestions(
+    user_id: str,
+    current_user_id: str = Depends(get_current_user_id),
+):
     """
     أسئلة مقترحة بناءً على بيانات المستخدم.
     GET /ai/chat/suggestions/{user_id}
     """
+    require_same_user(user_id, current_user_id)
     try:
         sb = get_supabase()
 

@@ -23,6 +23,7 @@ from app.models.schemas import (
     Severity,
     LLMResponse,
 )
+from app.services.model2_rag.output_validator import validate_chat_response
 
 # ── Claude Client ─────────────────────────────────────────
 client = Anthropic(api_key=os.environ["CLAUDE_API_KEY"])
@@ -61,11 +62,12 @@ def ask(
             raw_text = response.content[0].text.strip()
             result   = _parse_response(raw_text)
 
-            # تحقق أساسي
-            if result.cited_record_ids or result.findings:
+            is_valid, reason = validate_chat_response(result, context)
+            if is_valid:
                 result.is_valid    = True
                 result.retry_count = attempt
                 return result
+            result.rejection_reason = reason
 
         except Exception as e:
             print(f"LLM attempt {attempt + 1} failed: {e}")
@@ -180,9 +182,16 @@ def _parse_response(raw_text: str) -> LLMResponse:
             except Exception:
                 continue
 
+        cited_any = list(dict.fromkeys(
+            (data.get("cited_record_ids", []) or [])
+            + (data.get("cited_medication_ids", []) or [])
+            + (data.get("cited_family_ids", []) or [])
+            + (data.get("cited_symptom_ids", []) or [])
+            + (data.get("cited_insight_ids", []) or [])
+        ))
         return LLMResponse(
             response_text=data.get("response_text", ""),
-            cited_record_ids=data.get("cited_record_ids", []),
+            cited_record_ids=cited_any,
             findings=findings,
             is_valid=False,
         )
