@@ -237,6 +237,8 @@ class Finding(BaseModel):
     evidence_record_ids: list[str] = Field(default_factory=list)
     evidence_med_ids:    list[str] = Field(default_factory=list)
     evidence_family_ids: list[str] = Field(default_factory=list)
+    evidence_symptom_ids: list[str] = Field(default_factory=list)
+    evidence_insight_ids: list[str] = Field(default_factory=list)
     temporal_span:       Optional[str] = None
 
     @property
@@ -245,6 +247,8 @@ class Finding(BaseModel):
             self.evidence_record_ids
             or self.evidence_med_ids
             or self.evidence_family_ids
+            or self.evidence_symptom_ids
+            or self.evidence_insight_ids
         )
 
 
@@ -253,12 +257,16 @@ class Finding(BaseModel):
 # ─────────────────────────────────────────────
 
 class LLMResponse(BaseModel):
-    response_text:    str
-    cited_record_ids: list[str]
-    findings:         list[Finding]
-    is_valid:         bool         = False
-    rejection_reason: Optional[str] = None
-    retry_count:      int          = 0
+    response_text:         str
+    cited_record_ids:      list[str]       = Field(default_factory=list)
+    cited_medication_ids:  list[str]       = Field(default_factory=list)
+    cited_symptom_ids:     list[str]       = Field(default_factory=list)
+    cited_family_ids:      list[str]       = Field(default_factory=list)
+    cited_insight_ids:     list[str]       = Field(default_factory=list)
+    findings:              list[Finding]   = Field(default_factory=list)
+    is_valid:              bool            = False
+    rejection_reason:      Optional[str]   = None
+    retry_count:           int             = 0
 
 
 # ─────────────────────────────────────────────
