@@ -1176,6 +1176,75 @@
     <!-- ── TOAST ── -->
     <div class="toast" id="toast"><span id="toast-msg"></span></div>
 
+    <!-- ── AUTH SCREEN ── -->
+    <div id="auth-screen" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg)">
+        <div class="card" style="width:100%;max-width:520px">
+            <div class="modal-title">ابدأ حسابك</div>
+            <div class="modal-sub">تسجيل دخول حقيقي عبر البريد الإلكتروني وكلمة المرور</div>
+
+            <div class="sec-title" style="margin-top:8px"><span>SIGN UP</span></div>
+            <div class="form-grid">
+                <div class="form-row">
+                    <label class="form-label">الاسم *</label>
+                    <input class="form-input" id="su-name" placeholder="الاسم الكامل" dir="rtl">
+                </div>
+                <div class="form-row">
+                    <label class="form-label">العمر *</label>
+                    <input class="form-input" id="su-age" type="number" min="1" max="120" placeholder="42">
+                </div>
+            </div>
+            <div class="form-grid">
+                <div class="form-row">
+                    <label class="form-label">الجنس *</label>
+                    <select class="form-select" id="su-gender">
+                        <option value="male">male</option>
+                        <option value="female">female</option>
+                    </select>
+                </div>
+                <div class="form-row">
+                    <label class="form-label">البريد الإلكتروني *</label>
+                    <input class="form-input" id="su-email" type="email" placeholder="you@example.com" dir="ltr">
+                </div>
+            </div>
+            <div class="form-row">
+                <label class="form-label">كلمة المرور *</label>
+                <input class="form-input" id="su-password" type="password" placeholder="8+ characters" dir="ltr">
+            </div>
+            <div class="form-actions" style="justify-content:flex-start">
+                <button class="btn btn-primary" onclick="signup()">إنشاء حساب</button>
+            </div>
+
+            <div class="sec-title"><span>SIGN IN</span></div>
+            <div class="form-row">
+                <label class="form-label">البريد الإلكتروني</label>
+                <input class="form-input" id="si-email" type="email" placeholder="you@example.com" dir="ltr">
+            </div>
+            <div class="form-row">
+                <label class="form-label">كلمة المرور</label>
+                <input class="form-input" id="si-password" type="password" placeholder="password" dir="ltr">
+            </div>
+            <div class="form-actions" style="justify-content:flex-start">
+                <button class="btn btn-ghost" onclick="signin()">تسجيل الدخول</button>
+                <button class="btn btn-ghost" onclick="requestPasswordReset()">نسيت كلمة المرور؟</button>
+            </div>
+
+            <div id="reset-complete-panel" style="display:none;margin-top:14px;border-top:1px solid var(--border);padding-top:14px">
+                <div class="sec-title" style="margin-top:0"><span>RESET PASSWORD</span></div>
+                <div class="form-row">
+                    <label class="form-label">كلمة المرور الجديدة</label>
+                    <input class="form-input" id="rp-password" type="password" placeholder="8+ characters" dir="ltr">
+                </div>
+                <div class="form-row">
+                    <label class="form-label">تأكيد كلمة المرور</label>
+                    <input class="form-input" id="rp-password-confirm" type="password" placeholder="confirm password" dir="ltr">
+                </div>
+                <div class="form-actions" style="justify-content:flex-start">
+                    <button class="btn btn-primary" onclick="confirmPasswordReset()">حفظ كلمة المرور</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- ── MODAL: ADD MEDICATION ── -->
     <div class="overlay" id="m-med">
         <div class="modal">
@@ -1216,6 +1285,16 @@
                 <div class="form-row">
                     <label class="form-label">السبب / التشخيص</label>
                     <input class="form-input" id="m-reason" placeholder="pre-diabetes">
+                </div>
+            </div>
+            <div class="form-grid">
+                <div class="form-row">
+                    <label class="form-label">وقت التذكير (اختياري)</label>
+                    <input class="form-input" id="m-reminder-time" type="time">
+                </div>
+                <div class="form-row">
+                    <label class="form-label">دورة التجديد (بالأيام)</label>
+                    <input class="form-input" id="m-refill-cycle" type="number" min="1" max="365" placeholder="30">
                 </div>
             </div>
             <div class="form-actions">
@@ -1308,7 +1387,7 @@
     <!-- ══════════════════════════════════════════════════════ -->
     <!-- APP                                                   -->
     <!-- ══════════════════════════════════════════════════════ -->
-    <div class="app">
+    <div class="app" id="app-shell" style="display:none">
 
         <!-- SIDEBAR -->
         <div class="sidebar">
@@ -1329,12 +1408,13 @@
                 <div class="nav-item" onclick="go('chat',this)">◓ المساعد الذكي</div>
             </div>
             <div class="sidebar-user">
-                <div class="user-av">ف</div>
+                <div class="user-av" id="sidebar-user-av">؟</div>
                 <div>
-                    <div style="font-size:12px;font-weight:600">فيصل </div>
-                    <div style="font-size:10px;color:var(--text3);font-family:'JetBrains Mono',monospace">42 · male
+                    <div style="font-size:12px;font-weight:600" id="sidebar-user-name">—</div>
+                    <div style="font-size:10px;color:var(--text3);font-family:'JetBrains Mono',monospace" id="sidebar-user-meta">—
                     </div>
                 </div>
+                <button class="btn btn-ghost" style="margin-right:auto;padding:4px 8px" onclick="logout()">خروج</button>
             </div>
         </div>
 
@@ -1352,7 +1432,7 @@
                 <!-- ── DASHBOARD ── -->
                 <div class="page active" id="page-dashboard">
                     <div style="font-size:10px;color:var(--text3);margin-bottom:2px">صباح الخير،</div>
-                    <div style="font-size:21px;font-weight:700;margin-bottom:16px">فيصل 👋</div>
+                    <div style="font-size:21px;font-weight:700;margin-bottom:16px" id="dash-greeting-name">المستخدم 👋</div>
                     <div class="metrics" id="dash-metrics">
                         <div class="metric">
                             <div class="m-label">آخر تحليل</div>
@@ -1511,27 +1591,254 @@
         // CONFIG
         // ══════════════════════════════════════════════════════
         const API = 'http://localhost:8000'
-        const UID = '550e8400-e29b-41d4-a716-446655440000'
+        let UID = localStorage.getItem('user_id') || ''
+        let ACCESS_TOKEN = localStorage.getItem('access_token') || ''
+        let REFRESH_TOKEN = localStorage.getItem('refresh_token') || ''
+        let CURRENT_PROFILE = null
+        let TODAY_ADHERENCE_MAP = {}
+        let RESET_ACCESS_TOKEN = ''
         let sevSel = 1
 
         // ══════════════════════════════════════════════════════
         // API HELPERS
         // ══════════════════════════════════════════════════════
-        async function api(method, path, body) {
+        async function api(method, path, body, retry = true) {
             try {
+                const headers = { 'Content-Type': 'application/json' }
+                if (ACCESS_TOKEN) {
+                    headers.Authorization = `Bearer ${ACCESS_TOKEN}`
+                }
                 const opts = {
                     method,
-                    headers: { 'Content-Type': 'application/json' },
+                    headers,
                 }
                 if (body) opts.body = JSON.stringify(body)
                 const res = await fetch(API + path, opts)
                 if (!res.ok) {
                     const err = await res.json().catch(() => ({}))
+                    if (
+                        res.status === 401 &&
+                        retry &&
+                        ACCESS_TOKEN &&
+                        REFRESH_TOKEN &&
+                        path !== '/auth/refresh'
+                    ) {
+                        const refreshed = await refreshAccessToken()
+                        if (refreshed) {
+                            return await api(method, path, body, false)
+                        }
+                    }
+                    if (res.status === 401 && ACCESS_TOKEN) {
+                        clearSession()
+                        showAuthOnly()
+                    }
                     throw new Error(err.detail || `HTTP ${res.status}`)
                 }
                 return await res.json()
             } catch (e) {
                 throw e
+            }
+        }
+
+        async function refreshAccessToken() {
+            if (!REFRESH_TOKEN) return false
+            try {
+                const res = await fetch(API + '/auth/refresh', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ refresh_token: REFRESH_TOKEN }),
+                })
+                if (!res.ok) return false
+                const data = await res.json()
+                setSession(data)
+                return true
+            } catch (e) {
+                return false
+            }
+        }
+
+        function setSession(data) {
+            UID = data.user_id || UID
+            ACCESS_TOKEN = data.access_token || ACCESS_TOKEN
+            REFRESH_TOKEN = data.refresh_token || REFRESH_TOKEN
+            if (UID) localStorage.setItem('user_id', UID)
+            if (ACCESS_TOKEN) localStorage.setItem('access_token', ACCESS_TOKEN)
+            if (REFRESH_TOKEN) localStorage.setItem('refresh_token', REFRESH_TOKEN)
+        }
+
+        function clearSession() {
+            UID = ''
+            ACCESS_TOKEN = ''
+            REFRESH_TOKEN = ''
+            CURRENT_PROFILE = null
+            localStorage.removeItem('user_id')
+            localStorage.removeItem('access_token')
+            localStorage.removeItem('refresh_token')
+        }
+
+        function showAuthOnly() {
+            document.getElementById('auth-screen').style.display = 'flex'
+            document.getElementById('app-shell').style.display = 'none'
+        }
+
+        function showAppOnly() {
+            document.getElementById('auth-screen').style.display = 'none'
+            document.getElementById('app-shell').style.display = 'flex'
+        }
+
+        function syncProfileUI(profile) {
+            const name = profile?.name || 'مستخدم'
+            const age = profile?.age ?? '—'
+            const gender = profile?.gender || '—'
+            document.getElementById('sidebar-user-name').textContent = name
+            document.getElementById('sidebar-user-meta').textContent = `${age} · ${gender}`
+            document.getElementById('dash-greeting-name').textContent = `${name} 👋`
+            document.getElementById('sidebar-user-av').textContent = name[0] || '؟'
+        }
+
+        async function hydrateCurrentUser() {
+            const me = await api('GET', '/auth/me')
+            CURRENT_PROFILE = me.profile
+            syncProfileUI(CURRENT_PROFILE)
+        }
+
+        async function signup() {
+            const name = document.getElementById('su-name').value.trim()
+            const age = parseInt(document.getElementById('su-age').value, 10)
+            const gender = document.getElementById('su-gender').value
+            const email = document.getElementById('su-email').value.trim()
+            const password = document.getElementById('su-password').value
+
+            if (!name || !age || !gender || !email || !password) {
+                toast('أكمل كل حقول التسجيل', true)
+                return
+            }
+            if (password.length < 8) {
+                toast('كلمة المرور يجب أن تكون 8 أحرف على الأقل', true)
+                return
+            }
+
+            try {
+                const res = await api('POST', '/auth/signup', { name, age, gender, email, password })
+                if (!res.access_token) {
+                    toast('تم إنشاء الحساب. تحقق من البريد ثم سجّل الدخول.', false)
+                    return
+                }
+                setSession(res)
+                await hydrateCurrentUser()
+                showAppOnly()
+                loadDashboard()
+                toast('✓ تم إنشاء الحساب والدخول')
+            } catch (e) {
+                toast(`فشل التسجيل: ${e.message}`, true)
+            }
+        }
+
+        async function signin() {
+            const email = document.getElementById('si-email').value.trim()
+            const password = document.getElementById('si-password').value
+            if (!email || !password) {
+                toast('أدخل البريد وكلمة المرور', true)
+                return
+            }
+
+            try {
+                const res = await api('POST', '/auth/signin', { email, password })
+                setSession(res)
+                await hydrateCurrentUser()
+                showAppOnly()
+                loadDashboard()
+                toast('✓ تم تسجيل الدخول')
+            } catch (e) {
+                toast(`فشل الدخول: ${e.message}`, true)
+            }
+        }
+
+        async function requestPasswordReset() {
+            const email =
+                document.getElementById('si-email').value.trim() ||
+                document.getElementById('su-email').value.trim()
+            if (!email) {
+                toast('أدخل بريدك الإلكتروني أولاً', true)
+                return
+            }
+            try {
+                await api('POST', '/auth/password-reset/request', { email })
+                toast('إذا كان الحساب موجوداً سيتم إرسال رابط تغيير كلمة المرور')
+            } catch (e) {
+                toast(`تعذر إرسال رابط الاستعادة: ${e.message}`, true)
+            }
+        }
+
+        function getHashParams() {
+            const hash = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : ''
+            return new URLSearchParams(hash)
+        }
+
+        function maybeEnterRecoveryMode() {
+            const params = getHashParams()
+            const accessToken = params.get('access_token')
+            const type = params.get('type')
+            if (!accessToken || type !== 'recovery') return false
+
+            RESET_ACCESS_TOKEN = accessToken
+            showAuthOnly()
+            document.getElementById('reset-complete-panel').style.display = 'block'
+            toast('أدخل كلمة مرور جديدة لإكمال الاستعادة')
+            return true
+        }
+
+        async function confirmPasswordReset() {
+            const pass = document.getElementById('rp-password').value
+            const confirm = document.getElementById('rp-password-confirm').value
+            if (!RESET_ACCESS_TOKEN) {
+                toast('رابط الاستعادة غير صالح', true)
+                return
+            }
+            if (!pass || pass.length < 8) {
+                toast('كلمة المرور يجب أن تكون 8 أحرف على الأقل', true)
+                return
+            }
+            if (pass !== confirm) {
+                toast('تأكيد كلمة المرور غير مطابق', true)
+                return
+            }
+
+            try {
+                await api('POST', '/auth/password-reset/confirm', {
+                    access_token: RESET_ACCESS_TOKEN,
+                    new_password: pass,
+                })
+                document.getElementById('reset-complete-panel').style.display = 'none'
+                document.getElementById('rp-password').value = ''
+                document.getElementById('rp-password-confirm').value = ''
+                RESET_ACCESS_TOKEN = ''
+                window.history.replaceState({}, document.title, window.location.pathname + window.location.search)
+                toast('تم تحديث كلمة المرور. يمكنك تسجيل الدخول الآن')
+            } catch (e) {
+                toast(`تعذر تحديث كلمة المرور: ${e.message}`, true)
+            }
+        }
+
+        function logout() {
+            clearSession()
+            showAuthOnly()
+            toast('تم تسجيل الخروج')
+        }
+
+        async function bootstrapAuth() {
+            if (maybeEnterRecoveryMode()) return
+            if (!ACCESS_TOKEN || !UID) {
+                showAuthOnly()
+                return
+            }
+            try {
+                await hydrateCurrentUser()
+                showAppOnly()
+                loadDashboard()
+            } catch (e) {
+                clearSession()
+                showAuthOnly()
             }
         }
 
@@ -1605,11 +1912,11 @@
                     const last = new Date(m.last_refill_date)
                     const next = new Date(last.getTime() + m.refill_cycle_days * 86400000)
                     const days = Math.ceil((next - Date.now()) / 86400000)
-                    return days <= 7
+                    return days <= 3
                 })
                 const alertEl = document.getElementById('dash-alert')
                 alertEl.innerHTML = lowMed
-                    ? `<div class="alert"><div>⚠️</div><div class="alert-body"><div class="t">${lowMed.name_ar} — جدّد الوصفة قريباً</div><div class="s">آخر تجديد: ${lowMed.last_refill_date || 'غير معروف'}</div></div></div>`
+                    ? `<div class="alert"><div>⚠️</div><div class="alert-body"><div class="t">Attention: ${lowMed.name_ar} — 3 أيام أو أقل على التجديد</div><div class="s">آخر تجديد: ${lowMed.last_refill_date || 'غير معروف'}</div></div></div>`
                     : ''
 
                 renderInsights(insights)
@@ -1638,7 +1945,14 @@
         async function loadMedications() {
             const container = document.getElementById('meds-content')
             try {
-                const meds = await api('GET', `/medications/${UID}`)
+                const [meds, adherence] = await Promise.all([
+                    api('GET', `/medications/${UID}`),
+                    api('GET', `/medications/${UID}/adherence/today`),
+                ])
+                TODAY_ADHERENCE_MAP = {}
+                ;(adherence.entries || []).forEach(e => {
+                    TODAY_ADHERENCE_MAP[e.medication_id] = e.status
+                })
                 if (!meds.length) {
                     container.innerHTML = `<div class="empty"><div class="empty-icon">💊</div><div class="empty-text">لا توجد أدوية</div></div>`
                     return
@@ -1651,6 +1965,7 @@
 
         function renderMedCard(m) {
             const active = !m.end_date
+            const adherenceStatus = TODAY_ADHERENCE_MAP[m.id] || null
             const pct = m.refill_cycle_days && m.last_refill_date
                 ? Math.min(100, Math.ceil(((new Date(m.last_refill_date).getTime() + m.refill_cycle_days * 86400000) - Date.now()) / 86400000 / m.refill_cycle_days * 100))
                 : 100
@@ -1667,8 +1982,8 @@
         <div class="li-meta">${m.reason ? 'السبب: ' + m.reason : ''} ${!active ? '· انتهى: ' + m.end_date : ''}</div>
       </div>
       ${active ? `<div class="med-btns">
-        <button class="med-btn" style="background:var(--green2);color:var(--green)" onclick="logAdherence('${m.id}','taken')">✓ أخذت</button>
-        <button class="med-btn" style="background:var(--red2);color:var(--red)" onclick="logAdherence('${m.id}','skipped')">✗ تخطيت</button>
+        <button class="med-btn" style="background:var(--green2);color:var(--green);${adherenceStatus === 'taken' ? 'outline:1px solid var(--green);font-weight:700' : ''}" onclick="logAdherence('${m.id}','taken')">✓ أخذت</button>
+        <button class="med-btn" style="background:var(--red2);color:var(--red);${adherenceStatus === 'skipped' ? 'outline:1px solid var(--red);font-weight:700' : ''}" onclick="logAdherence('${m.id}','skipped')">✗ تخطيت</button>
         <button class="med-btn" style="background:var(--blue2);color:var(--blue)" onclick="refillMed('${m.id}')">♻ جدّد</button>
         <button class="med-btn" style="background:var(--bg4);color:var(--text2)" onclick="stopMed('${m.id}')">■ أوقف</button>
       </div>` : ''}
@@ -1753,8 +2068,8 @@
                 // Self
                 html += `<div class="fam-level"><div class="fam-node self">
       <div class="fn-rel">YOU</div>
-      <div class="fn-name" style="color:var(--green)">فيصل</div>
-      <div class="fn-cond" style="color:var(--amber)">42 سنة</div>
+      <div class="fn-name" style="color:var(--green)">${CURRENT_PROFILE?.name || 'المستخدم'}</div>
+      <div class="fn-cond" style="color:var(--amber)">${CURRENT_PROFILE?.age || '—'} سنة</div>
     </div></div></div>`
 
                 // Risk box
@@ -1847,7 +2162,14 @@
         }
 
         async function logAdherence(medId, status) {
-            toast(status === 'taken' ? '✓ تم تسجيل أخذ الدواء' : 'تم تسجيل تخطي الدواء')
+            try {
+                await api('POST', `/medications/${medId}/adherence`, { status })
+                TODAY_ADHERENCE_MAP[medId] = status
+                toast(status === 'taken' ? '✓ تم تسجيل أخذ الدواء لليوم' : 'تم تسجيل تخطي الدواء لليوم')
+                loadMedications()
+            } catch (e) {
+                toast(`فشل تسجيل الالتزام: ${e.message}`, true)
+            }
         }
 
         async function refillMed(medId) {
@@ -1878,6 +2200,9 @@
             const freq = document.getElementById('m-freq').value
             const start = document.getElementById('m-start').value
             const reason = document.getElementById('m-reason').value.trim()
+            const reminderTime = document.getElementById('m-reminder-time').value || null
+            const refillCycleRaw = document.getElementById('m-refill-cycle').value
+            const refillCycle = refillCycleRaw ? parseInt(refillCycleRaw, 10) : null
 
             if (!nameAr || !dose || !start) {
                 toast('الاسم العربي، الجرعة، والتاريخ مطلوبة', true)
@@ -1892,12 +2217,15 @@
                 const res = await api('POST', `/medications/${UID}`, {
                     name_ar: nameAr, name_en: nameEn,
                     dose, frequency: freq,
-                    start_date: start, reason
+                    start_date: start,
+                    reason,
+                    reminder_time: reminderTime,
+                    refill_cycle_days: refillCycle,
                 })
                 closeModal('m-med')
                 toast(`✓ ${res.message}`)
                     // Reset form
-                    ;['m-name-ar', 'm-name-en', 'm-dose', 'm-reason'].forEach(id => document.getElementById(id).value = '')
+                    ;['m-name-ar', 'm-name-en', 'm-dose', 'm-reason', 'm-reminder-time', 'm-refill-cycle'].forEach(id => document.getElementById(id).value = '')
                 // Refresh
                 loadMedications()
                 loadDashboard()
@@ -2053,7 +2381,7 @@
         // ══════════════════════════════════════════════════════
         // INIT
         // ══════════════════════════════════════════════════════
-        loadDashboard()
+        bootstrapAuth()
     </script>
 </body>
 
