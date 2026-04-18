@@ -14,7 +14,7 @@ import uuid
 from datetime import datetime, timezone
 
 from openai import OpenAI
-from app.models.schemas import PatientContext
+from app.domain.schemas import PatientContext
 from app.repositories.data_repo import get_supabase
 
 # ── OpenAI Client ─────────────────────────────────────────

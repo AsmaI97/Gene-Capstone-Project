@@ -1,31 +1,8 @@
-# """
-# main.py
-# =======
-# نقطة دخول FastAPI.
-# """
-
-# from fastapi import FastAPI
-# from fastapi.middleware.cors import CORSMiddleware
-# from app.api.routes import router
-
-# app = FastAPI(title="Sehhati API", version="1.0")
-
-# # ── CORS — يسمح للـ Frontend يتصل بالـ Backend ──────────
-# app.add_middleware(
-#     CORSMiddleware,
-#     allow_origins=["*"],   # في الإنتاج حدّد الـ domain
-#     allow_methods=["*"],
-#     allow_headers=["*"],
-# )
-
-# # ── Routes ───────────────────────────────────────────────
-# app.include_router(router)
-
-
-# @app.get("/")
-# def root():
-#     return {"status": "ok", "message": "Sehhati API"}
-
+"""
+File: main.py
+Purpose: FastAPI application entrypoint, middleware setup, and scheduler startup.
+Used by: Uvicorn runtime (`python -m uvicorn main:app`) and local/deployment startup.
+"""
 
 import sys
 import os
@@ -37,8 +14,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'backend'))
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from backend.app.api.routes import router
-from backend.app.api.doctor_report import router as doctor_report_router
-from backend.app.api.model2_routes import model2_router
+from backend.app.features.model4_routes import router as doctor_report_router
+from backend.app.features.chat_routes import router as chat_router
 from backend.app.services.reminder_engine import dispatch_due_medication_reminders
 from backend.app.services.insights_scheduler import run_due_nightly_insights
 
@@ -55,7 +32,7 @@ app.add_middleware(
 
 app.include_router(router)
 app.include_router(doctor_report_router)
-app.include_router(model2_router)
+app.include_router(chat_router)
 
 @app.get("/")
 def root():

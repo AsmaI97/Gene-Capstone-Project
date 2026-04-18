@@ -1,8 +1,14 @@
+"""
+File: doc_report_service.py
+Purpose: Builds doctor report payloads and delegates PDF rendering.
+Used by: `backend/app/features/model4_routes.py`.
+"""
+
 from datetime import datetime
 
+from app.domain.schemas import DoctorReportPayload
 from app.repositories.doc_report_repo import ReportRepository
-from app.schemas.doctor_report import DoctorReportPayload
-from app.services.pdf_render import PDFRenderService
+from app.services.model4_doc_report.pdf_render import PDFRenderService
 
 
 class DoctorReportService:

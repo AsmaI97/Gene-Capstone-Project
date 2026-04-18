@@ -10,7 +10,7 @@ Enforces:
 
 from __future__ import annotations
 
-from app.models.schemas import LLMResponse, PatientContext
+from app.domain.schemas import LLMResponse, PatientContext
 
 DIAGNOSTIC_PHRASES = [
     "عندك",

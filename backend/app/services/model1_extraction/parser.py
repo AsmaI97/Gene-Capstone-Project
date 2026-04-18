@@ -1,3 +1,9 @@
+"""
+File: parser.py
+Purpose: Parse and normalize raw VLM JSON output into typed extraction objects.
+Used by: `services/model1_extraction/vlm_engine.py`.
+"""
+
 from __future__ import annotations
 
 import json

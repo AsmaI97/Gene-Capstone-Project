@@ -1,3 +1,9 @@
+"""
+File: doc_report_repo.py
+Purpose: Data access layer for doctor report payload inputs.
+Used by: `services/model4_doc_report/doc_report_service.py`.
+"""
+
 from __future__ import annotations
 
 from app.repositories.data_repo import get_supabase

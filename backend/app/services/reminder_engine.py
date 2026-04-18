@@ -1,3 +1,9 @@
+"""
+File: reminder_engine.py
+Purpose: Medication reminder dispatch and recent reminder event tracking.
+Used by: medication routes and scheduler loop in `main.py`.
+"""
+
 from collections import deque
 from datetime import datetime
 from threading import Lock

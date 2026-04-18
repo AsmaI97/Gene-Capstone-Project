@@ -1,3 +1,9 @@
+"""
+File: auth_dependencies.py
+Purpose: Shared authentication helpers and dependency guards for protected routes.
+Used by: feature route modules in `backend/app/features/*_routes.py`.
+"""
+
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 

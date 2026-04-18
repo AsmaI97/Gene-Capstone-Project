@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from app.repositories.data_repo            import get_patient_context
 from app.services.model2_rag.assembler import assemble
-from app.models.schemas                    import PatientContext
+from app.domain.schemas                    import PatientContext
 
 
 def build_context(user_id: str) -> PatientContext | None:

@@ -1,3 +1,9 @@
+"""
+File: validator.py
+Purpose: Validate and convert parsed extraction results into canonical lab records.
+Used by: `services/model1_extraction/vlm_engine.py` before database persistence.
+"""
+
 from __future__ import annotations
 
 import math
@@ -6,8 +12,8 @@ from datetime import date, datetime
 from typing import Iterable
 from uuid import uuid4
 
-from backend.app.models.models import LabStatus
-from backend.app.models.schemas import LabRecord, LabResult
+from backend.app.domain.models import LabStatus
+from backend.app.domain.schemas import LabRecord, LabResult
 from backend.app.services.model1_extraction.exceptions import ExtractionValidationError
 from backend.app.services.model1_extraction.parser import (
     LabReportData,

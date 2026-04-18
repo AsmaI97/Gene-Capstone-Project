@@ -1,76 +1,59 @@
-[![Review Assignment Due Date](https://classroom.github.com/assets/deadline-readme-button-22041afd0340ce965d47ae6ef1cefeee28c7c493a6346c4f15d667ab976d596c.svg)](https://classroom.github.com/a/JI_w90Hz)
-# 🎓 Capstone Project
+# Capstone Project Vault
 
-Congratulations! 🎉  
-You’ve reached your final milestone in this program — your Capstone Project.
+This repository contains a health-focused web app with:
 
-This is your opportunity to apply everything you’ve learned and build something meaningful.
+- FastAPI backend (`main.py`, `backend/app/*`)
+- Single-file frontend SPA (`frontend/index.html`)
+- AI pipelines for extraction, chat, insights, and doctor report generation
 
----
+## Quick Start
 
-## 🧠 Project Overview
+1. Create and activate your Python virtual environment.
+2. Install dependencies:
 
-Each team will work on a different idea or use case.  
-There is no single “correct” solution — focus on building something that works and makes sense.
+```powershell
+pip install -r requirements.txt
+```
 
----
+3. Create `.env` from `.env.example` and fill required values.
+4. Run backend:
 
-## 👥 Team Work
+```powershell
+.\.venv\Scripts\Activate.ps1
+python -m uvicorn main:app --reload --host 0.0.0.0 --port 8000
+```
 
-- Organize your work clearly between team members  
-- Assign roles (e.g., data, backend, modeling, etc.)
-- Communicate regularly and support each other  
-- Make sure everyone contributes
+5. Run frontend:
 
----
+```powershell
+cd frontend
+python -m http.server 5500
+```
 
-## 🌿 Development Workflow
+6. Open `http://localhost:5500/index.html`.
 
-- Use GitHub properly  
-- Work with branches (don’t push everything to main)
-- Write clear commit messages  
-- Keep your repository clean and organized  
+## Documentation Index
 
----
+- [Frontend onboarding guide](docs/frontend.md)
+- [Frontend API integration map](docs/frontend-api.md)
+- [Local development and troubleshooting](docs/local-dev.md)
+- [Original PRD and feature plan](docs/initial_prd.plan.md)
 
-## 🔄 Versioning (Important)
+## Project Layout
 
-- Don’t wait until the end to submit your project  
-- Keep updating your work step by step  
-- After every major progress, create a version:
+- `main.py` — FastAPI entrypoint, router mounting, schedulers
+- `backend/app/api/` — API aggregation and auth dependencies
+- `backend/app/features/` — feature route modules
+- `backend/app/domain/` — shared enums and Pydantic schemas
+- `backend/app/repositories/` — Supabase data access layer
+- `backend/app/pipeline/` — model orchestration pipelines
+- `backend/app/services/` — model engines and background logic
+- `frontend/index.html` — full frontend (HTML/CSS/JS in one file)
+- `docs/` — onboarding and project docs
 
-  - V1 → basic idea working  
-  - V2 → improved pipeline  
-  - V3 → better results / optimization  
+## Frontend Developer First Steps
 
-- This helps you:
-  - Track your progress  
-  - Avoid losing work  
-  - Show your development journey  
-
----
-
-## 📦 What to Deliver
-
-- A working project (end-to-end)
-- Clean and structured code
-- A clear README explaining your project
-- Simple demo or examples
-
----
-
-## 💡 Tips
-
-- Start simple, then improve  
-- Don’t overcomplicate things  
-- Focus on completing a working system  
-- Test your project properly  
-
----
-
-## 🚀 Final Note
-
-This project represents your journey.  
-Take it seriously, be proud of your work, and enjoy the process.
-
-Good luck! 🔥
+1. Read [docs/frontend.md](docs/frontend.md) for architecture and code map.
+2. Read [docs/frontend-api.md](docs/frontend-api.md) before changing API integration.
+3. Start with UI features in `frontend/index.html` and validate with live backend data.
+4. Use [docs/local-dev.md](docs/local-dev.md) when setup or runtime issues happen.

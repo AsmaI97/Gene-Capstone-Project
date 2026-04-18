@@ -19,7 +19,7 @@ from app.repositories.data_repo                  import get_supabase
 from app.services.model2_rag.context_builder     import build_context
 from app.services.model2_rag.retriever           import retrieve, index_all_records
 from app.services.model2_rag.llm_engine          import ask
-from app.models.schemas                          import LLMResponse
+from app.domain.schemas                          import LLMResponse
 
 
 # ═══════════════════════════════════════════════════════════

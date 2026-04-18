@@ -1,3 +1,9 @@
+"""
+File: pdf_render.py
+Purpose: Render doctor report payload data into PDF bytes.
+Used by: `services/model4_doc_report/doc_report_service.py`.
+"""
+
 from __future__ import annotations
 
 from pathlib import Path

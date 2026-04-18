@@ -14,7 +14,7 @@ Model 3 — Insight Validator
 from __future__ import annotations
 
 import re
-from app.models.schemas import Finding, PatientContext, TrendDirection
+from app.domain.schemas import Finding, PatientContext, TrendDirection
 
 # ── كلمات تشخيصية ممنوعة ──────────────────────────────────
 DIAGNOSTIC_PHRASES = [

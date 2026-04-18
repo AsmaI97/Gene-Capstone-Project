@@ -10,12 +10,12 @@ from __future__ import annotations
 
 from datetime import date
 from collections import defaultdict
-from backend.app.models.schemas import (
+from backend.app.domain.schemas import (
     PatientContext,
     TimelineEvent, EventType,
     ParameterSeries, SeriesPoint, TrendDirection,
 )
-from backend.app.models.schemas import LabStatus
+from backend.app.domain.schemas import LabStatus
 
 
 # ─────────────────────────────────────────────

@@ -1,3 +1,9 @@
+"""
+File: vlm_engine.py
+Purpose: VLM-powered lab report extraction, sanitization, and persistence flow.
+Used by: records extraction endpoint in `features/records_routes.py`.
+"""
+
 from __future__ import annotations
 
 import base64

@@ -16,7 +16,7 @@ import os
 from pathlib import Path
 
 from anthropic import Anthropic
-from app.models.schemas import (
+from app.domain.schemas import (
     PatientContext,
     Finding,
     FindingType,

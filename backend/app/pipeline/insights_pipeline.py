@@ -25,7 +25,7 @@ from app.services.model2_rag.assembler import assemble
 from app.services.model3_insights.reasoning_engine import run_insight_reasoning
 from app.services.model3_insights.validator         import validate_findings
 from app.services.model3_insights.deduplicator      import deduplicate
-from app.models.schemas import Finding
+from app.domain.schemas import Finding
 
 
 # ─────────────────────────────────────────────────────────

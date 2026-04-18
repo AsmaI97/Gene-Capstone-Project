@@ -1,3 +1,9 @@
+"""
+File: insights_scheduler.py
+Purpose: Time-based scheduler helper for nightly insights runs.
+Used by: startup scheduler loop in `main.py`.
+"""
+
 from __future__ import annotations
 
 from datetime import datetime

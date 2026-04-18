@@ -1,3 +1,9 @@
+"""
+File: exceptions.py
+Purpose: Typed exception hierarchy for Model 1 extraction error handling.
+Used by: extraction parser, validator, engine, and records route error mapping.
+"""
+
 class Model1ExtractionError(Exception):
     """Base error for Model 1 (VLM) extraction pipeline."""
 

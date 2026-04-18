@@ -1,8 +1,14 @@
+"""
+File: model4_routes.py
+Purpose: Doctor report endpoints for preview JSON and generated PDF output.
+Used by: frontend report actions and `/reports` router mounted by `main.py`.
+"""
+
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 
 from app.api.auth_dependencies import get_current_user_id, require_same_user
-from app.services.doc_repo_service import DoctorReportService
+from app.services.model4_doc_report.doc_report_service import DoctorReportService
 
 router = APIRouter(prefix="/reports", tags=["Reports"])
 

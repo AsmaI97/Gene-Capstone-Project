@@ -18,7 +18,7 @@ import os
 from datetime import date, datetime
 from dotenv import load_dotenv
 from supabase import create_client, Client
-from backend.app.models.schemas import (
+from backend.app.domain.schemas import (
     UserProfile,
     LabRecord, LabResult, LabStatus,
     Medication,

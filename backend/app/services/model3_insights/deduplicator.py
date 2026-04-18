@@ -9,7 +9,7 @@ Model 3 — Insight Deduplicator
 - نفس النوع + نص مشابه جداً (80%+) → مشابه جداً
 """
 
-from app.models.schemas import Finding, PreviousInsight
+from app.domain.schemas import Finding, PreviousInsight
 
 
 # ─────────────────────────────────────────────────────────

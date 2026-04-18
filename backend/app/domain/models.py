@@ -21,7 +21,6 @@ class LabStatus(str, Enum):
     abnormal_high = "abnormal_high"
 
 
-
 # ─────────────────────────────────────────────
 # Timeline
 # ─────────────────────────────────────────────
@@ -34,27 +33,27 @@ class EventType(str, Enum):
     insight    = "insight"
 
 
-
 # ─────────────────────────────────────────────
 # Trend
 # ─────────────────────────────────────────────
 
 class TrendDirection(str, Enum):
-    rising           = "rising"
-    falling          = "falling"
-    stable           = "stable"
+    rising            = "rising"
+    falling           = "falling"
+    stable            = "stable"
     insufficient_data = "insufficient_data"
+
 
 # ─────────────────────────────────────────────
 # Findings
 # ─────────────────────────────────────────────
 
 class FindingType(str, Enum):
-    trend               = "trend"
+    trend                = "trend"
     temporal_correlation = "temporal_correlation"
-    family_linkage      = "family_linkage"
-    adherence_impact    = "adherence_impact"
-    cross_domain        = "cross_domain"
+    family_linkage       = "family_linkage"
+    adherence_impact     = "adherence_impact"
+    cross_domain         = "cross_domain"
 
 
 class Severity(str, Enum):
