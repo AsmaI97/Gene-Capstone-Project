@@ -106,6 +106,19 @@ def _build_timeline(context: PatientContext) -> list[TimelineEvent]:
             metadata={"onset_age": fam.onset_age, "member": fam.member.value},
         ))
 
+    # Insights — keep them on actual creation date in timeline
+    for ins in context.previous_insights:
+        title = ins.summary_ar[:80] + ("..." if len(ins.summary_ar) > 80 else "")
+        events.append(TimelineEvent(
+            date=ins.created_at.date(),
+            type=EventType.insight,
+            id=ins.id,
+            title=title,
+            summary=ins.summary_ar,
+            has_abnormal=False,
+            metadata={"finding_type": ins.type.value, "record_ids": ins.record_ids},
+        ))
+
     # Sort: family first (1900), then chronological
     events.sort(key=lambda e: e.date)
     return events

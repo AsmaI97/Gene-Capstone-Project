@@ -40,9 +40,11 @@ from backend.app.api.routes import router
 from backend.app.api.doctor_report import router as doctor_report_router
 from backend.app.api.model2_routes import model2_router
 from backend.app.services.reminder_engine import dispatch_due_medication_reminders
+from backend.app.services.insights_scheduler import run_due_nightly_insights
 
 app = FastAPI(title="Sehhati API", version="1.0")
 app.state.reminder_scheduler_task = None
+app.state.insights_scheduler_task = None
 
 app.add_middleware(
     CORSMiddleware,
@@ -69,11 +71,25 @@ async def _reminder_scheduler_loop():
         await asyncio.sleep(60)
 
 
+async def _insights_scheduler_loop():
+    while True:
+        try:
+            result = run_due_nightly_insights()
+            if result.get("ran"):
+                print(f"[insights-scheduler] nightly run completed: {result.get('result', {})}")
+        except Exception as exc:
+            print(f"[insights-scheduler] tick failed: {exc}")
+        await asyncio.sleep(60)
+
+
 @app.on_event("startup")
 async def start_reminder_scheduler():
     if app.state.reminder_scheduler_task is None:
         app.state.reminder_scheduler_task = asyncio.create_task(_reminder_scheduler_loop())
         print("[reminder-scheduler] started (checks every 60s)")
+    if app.state.insights_scheduler_task is None:
+        app.state.insights_scheduler_task = asyncio.create_task(_insights_scheduler_loop())
+        print("[insights-scheduler] started (daily run around 02:00 local time)")
 
 
 @app.on_event("shutdown")
@@ -87,6 +103,15 @@ async def stop_reminder_scheduler():
             pass
         print("[reminder-scheduler] stopped")
     app.state.reminder_scheduler_task = None
+    insights_task = app.state.insights_scheduler_task
+    if insights_task:
+        insights_task.cancel()
+        try:
+            await insights_task
+        except asyncio.CancelledError:
+            pass
+        print("[insights-scheduler] stopped")
+    app.state.insights_scheduler_task = None
 
 
 

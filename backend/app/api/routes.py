@@ -21,7 +21,7 @@ from datetime import date, datetime, timezone
 from typing import Optional
 from urllib import request, error, parse
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, File, Form, UploadFile
 from pydantic import BaseModel
 
 from app.repositories.data_repo import get_supabase, get_patient_context
@@ -30,6 +30,14 @@ from app.pipeline.insights_pipeline import run_insights_pipeline
 from app.services.reminder_engine import (
     dispatch_due_medication_reminders,
     get_recent_reminder_events,
+)
+from app.services.model1_extraction.vlm_engine import extract_convert_store_lab_report
+from app.services.model1_extraction.exceptions import (
+    ExtractionConfigError,
+    ExtractionProviderError,
+    ExtractionRequestError,
+    ExtractionResponseParseError,
+    ExtractionValidationError,
 )
 from app.api.auth_dependencies import (
     get_current_user_id,
@@ -175,11 +183,28 @@ def _recalculate_family_risk(user_id: str) -> dict:
     Re-run current AI insights pipeline to refresh family-linked risk context.
     """
     try:
-        result = run_insights_pipeline(user_id)
+        result = run_insights_pipeline(user_id, triggered_by="family_update")
         return {
             "ok": True,
             "saved": result.get("saved", 0),
             "raw": result.get("raw", 0),
+            "skipped": result.get("error") == "insufficient_longitudinal_data",
+        }
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)}
+
+
+def _trigger_insights_refresh(user_id: str, source: str) -> dict:
+    """
+    Unified helper for event-driven insights refresh on new data writes.
+    """
+    try:
+        result = run_insights_pipeline(user_id, triggered_by=source)
+        return {
+            "ok": True,
+            "saved": result.get("saved", 0),
+            "raw": result.get("raw", 0),
+            "skipped": result.get("error") == "insufficient_longitudinal_data",
         }
     except Exception as exc:
         return {"ok": False, "error": str(exc)}
@@ -421,6 +446,59 @@ def get_record_detail(
     return res.data
 
 
+@router.post("/records/{user_id}/extract")
+async def extract_record_from_image(
+    user_id: str,
+    file: UploadFile = File(...),
+    extra_instructions: Optional[str] = Form(None),
+    context: Optional[str] = Form(None),
+    current_user_id: str = Depends(get_current_user_id),
+):
+    """
+    Upload a lab report image and run Model-1 extraction with privacy masking.
+    Returns a completed checklist so the frontend can display pipeline progress.
+    """
+    require_same_user(user_id, current_user_id)
+
+    checklist: list[dict] = []
+
+    def progress(step_id: str, label: str) -> None:
+        checklist.append({"id": step_id, "label": label, "done": True})
+
+    raw_bytes = await file.read()
+    content_type = file.content_type or ""
+    progress("read_upload", "Read uploaded lab image")
+
+    try:
+        records = await extract_convert_store_lab_report(
+            user_id=user_id,
+            image_bytes=raw_bytes,
+            content_type=content_type,
+            extra_instructions=extra_instructions,
+            context=context,
+            progress_callback=progress,
+        )
+    except ExtractionRequestError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except ExtractionValidationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ExtractionResponseParseError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except ExtractionProviderError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except ExtractionConfigError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+    refresh = _trigger_insights_refresh(user_id, source="lab_report_extract")
+    return {
+        "message": "Lab report extracted and saved",
+        "saved_records": len(records),
+        "records": [r.model_dump(mode="json") for r in records],
+        "checklist": checklist,
+        "insights_refreshed": refresh,
+    }
+
+
 # ═══════════════════════════════════════════════════════
 # ── 3. MEDICATIONS ────────────────────────────────────
 # ═══════════════════════════════════════════════════════
@@ -484,7 +562,12 @@ def add_medication(
     if not res.data:
         raise HTTPException(status_code=500, detail="فشل إضافة الدواء")
 
-    return {"med_id": med_id, "message": f"تم إضافة {body.name_ar}"}
+    refresh = _trigger_insights_refresh(user_id, source="medication_write")
+    return {
+        "med_id": med_id,
+        "message": f"تم إضافة {body.name_ar}",
+        "insights_refreshed": refresh,
+    }
 
 
 @router.get("/medications/{user_id}/adherence/today")
@@ -659,7 +742,10 @@ def refill_medication(med_id: str, current_user_id: str = Depends(get_current_us
         .execute()
     )
 
-    return {"message": "تم تجديد الدواء", "date": today}
+    user_res = sb.table("medications").select("user_id").eq("id", med_id).limit(1).execute()
+    owner_id = user_res.data[0]["user_id"] if user_res.data else current_user_id
+    refresh = _trigger_insights_refresh(owner_id, source="medication_refill")
+    return {"message": "تم تجديد الدواء", "date": today, "insights_refreshed": refresh}
 
 
 @router.delete("/medications/{med_id}")
@@ -677,7 +763,10 @@ def stop_medication(med_id: str, current_user_id: str = Depends(get_current_user
         "end_date": today
     }).eq("id", med_id).execute()
 
-    return {"message": "تم إيقاف الدواء", "end_date": today}
+    user_res = sb.table("medications").select("user_id").eq("id", med_id).limit(1).execute()
+    owner_id = user_res.data[0]["user_id"] if user_res.data else current_user_id
+    refresh = _trigger_insights_refresh(owner_id, source="medication_stop")
+    return {"message": "تم إيقاف الدواء", "end_date": today, "insights_refreshed": refresh}
 
 
 # ═══════════════════════════════════════════════════════
@@ -735,7 +824,12 @@ def add_symptom(
     if not res.data:
         raise HTTPException(status_code=500, detail="فشل تسجيل العرض")
 
-    return {"sym_id": sym_id, "message": f"تم تسجيل {body.name_ar}"}
+    refresh = _trigger_insights_refresh(user_id, source="symptom_write")
+    return {
+        "sym_id": sym_id,
+        "message": f"تم تسجيل {body.name_ar}",
+        "insights_refreshed": refresh,
+    }
 
 
 # ═══════════════════════════════════════════════════════
@@ -918,7 +1012,7 @@ def run_insights(user_id: str, current_user_id: str = Depends(get_current_user_i
     لكن يمكن استدعاؤه يدوياً للاختبار.
     """
     require_same_user(user_id, current_user_id)
-    result = run_insights_pipeline(user_id)
+    result = run_insights_pipeline(user_id, triggered_by="manual_api")
     return result
 
 

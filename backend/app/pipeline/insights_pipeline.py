@@ -1,15 +1,14 @@
 """
 insights_pipeline.py
 ====================
-🔥 Model 3 Orchestrator
-يجمع كل خطوات الـ Insight Engine بالترتيب:
+ Model 3 Orchestrator
 
 1. get_patient_context()   ← data_repo.py
 2. assemble()              ← assembler.py
 3. run_insight_reasoning() ← reasoning_engine.py
 4. validate_findings()     ← validator.py
 5. deduplicate()           ← deduplicator.py
-6. save_insights()         ← يحفظ في Supabase
+6. save_insights()         ←  Supabase
 
 يُستدعى:
 - عند رفع تحليل جديد (trigger)
@@ -31,7 +30,7 @@ from app.models.schemas import Finding
 # الدالة الرئيسية
 # ─────────────────────────────────────────────────────────
 
-def run_insights_pipeline(user_id: str) -> dict:
+def run_insights_pipeline(user_id: str, triggered_by: str = "manual") -> dict:
     """
     يشغّل الـ pipeline كاملاً لمستخدم واحد.
     يرجع ملخصاً بما حدث.
@@ -41,6 +40,15 @@ def run_insights_pipeline(user_id: str) -> dict:
     context = get_patient_context(user_id)
     if not context:
         return {"error": "user not found", "saved": 0}
+
+    if not _meets_longitudinal_precondition(context):
+        return {
+            "error": "insufficient_longitudinal_data",
+            "user_id": user_id,
+            "saved": 0,
+            "message": "Requires 2+ lab reports or medication+lab combination",
+            "triggered_by": triggered_by,
+        }
 
     # ── خطوة 2: تجميع الـ timeline ───────────────────────
     context = assemble(context)
@@ -78,7 +86,54 @@ def run_insights_pipeline(user_id: str) -> dict:
         "unique":    len(unique_findings),
         "duplicate": len(duplicates),
         "saved":     saved_count,
+        "triggered_by": triggered_by,
     }
+
+
+def run_insights_for_all_users(max_users: int | None = None, triggered_by: str = "nightly_scheduler") -> dict:
+    """
+    Executes insights pipeline for all users (used by background scheduler).
+    """
+    sb = get_supabase()
+    query = sb.table("users").select("id")
+    if max_users:
+        query = query.limit(max_users)
+    users_res = query.execute()
+    user_ids = [u["id"] for u in (users_res.data or []) if u.get("id")]
+
+    ran = 0
+    saved_total = 0
+    skipped = 0
+    failed = 0
+
+    for uid in user_ids:
+        try:
+            result = run_insights_pipeline(uid, triggered_by=triggered_by)
+            if result.get("error") == "insufficient_longitudinal_data":
+                skipped += 1
+                continue
+            if result.get("error"):
+                failed += 1
+                continue
+            ran += 1
+            saved_total += int(result.get("saved", 0))
+        except Exception:
+            failed += 1
+
+    return {
+        "users_total": len(user_ids),
+        "ran": ran,
+        "skipped": skipped,
+        "failed": failed,
+        "saved_total": saved_total,
+        "triggered_by": triggered_by,
+    }
+
+
+def _meets_longitudinal_precondition(context) -> bool:
+    labs_count = len(context.lab_records)
+    meds_count = len(context.medications)
+    return labs_count >= 2 or (labs_count >= 1 and meds_count >= 1)
 
 
 # ─────────────────────────────────────────────────────────

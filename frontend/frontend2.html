@@ -1118,6 +1118,58 @@
             opacity: 1
         }
 
+        .task-checklist {
+            position: fixed;
+            right: 22px;
+            bottom: 22px;
+            width: 320px;
+            background: var(--bg3);
+            border: 1px solid var(--border);
+            border-radius: var(--r);
+            padding: 12px;
+            z-index: 2100;
+            display: none
+        }
+
+        .task-checklist.show {
+            display: block
+        }
+
+        .task-checklist-title {
+            font-size: 11px;
+            font-weight: 700;
+            margin-bottom: 8px
+        }
+
+        .task-checklist-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px
+        }
+
+        .task-step {
+            font-size: 11px;
+            color: var(--text2);
+            display: flex;
+            align-items: center;
+            gap: 8px
+        }
+
+        .task-step-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 999px;
+            background: var(--text3)
+        }
+
+        .task-step.done .task-step-dot {
+            background: var(--green)
+        }
+
+        .task-step.failed .task-step-dot {
+            background: var(--red)
+        }
+
         /* ── LOADING ── */
         .loading {
             display: inline-block;
@@ -1200,6 +1252,11 @@
 
     <!-- ── TOAST ── -->
     <div class="toast" id="toast"><span id="toast-msg"></span></div>
+    <div class="task-checklist" id="task-checklist">
+        <div class="task-checklist-title" id="task-checklist-title"></div>
+        <div class="task-checklist-list" id="task-checklist-list"></div>
+    </div>
+    <input type="file" id="lab-upload-input" accept="image/*" style="display:none" onchange="uploadLabReport(event)">
 
     <!-- ── AUTH SCREEN ── -->
     <div id="auth-screen" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg)">
@@ -1611,12 +1668,26 @@
                 btn.disabled = true
                 btn.innerHTML = '<div class="loading"></div> جاري التحليل...'
 
+                showTaskChecklist('تشغيل Insights', [
+                    { id: 'request', label: 'بدء الطلب من الواجهة' },
+                    { id: 'pipeline', label: 'تشغيل خط التحليل على الخادم' },
+                    { id: 'save', label: 'حفظ النتائج الجديدة' },
+                    { id: 'refresh', label: 'تحديث لوحة التحكم' },
+                ])
+                markTaskStep('request')
+                markTaskStep('pipeline')
+
                 try {
                     const res = await api('POST', `/insights/run/${UID}`)
+                    markTaskStep('save')
+                    await loadDashboard()
+                    markTaskStep('refresh')
                     toast(`✓ اكتشف ${res.saved} insights جديدة`)
-                    loadDashboard()  // يعيد تحميل الـ insights
+                    hideTaskChecklist(1200)
                 } catch (e) {
+                    markTaskStep('pipeline', true)
                     toast(`فشل: ${e.message}`, true)
+                    hideTaskChecklist(2200)
                 } finally {
                     btn.disabled = false
                     btn.innerHTML = '🤖 شغّل Insights'
@@ -1675,6 +1746,41 @@
                         if (refreshed) {
                             return await api(method, path, body, false)
                         }
+                    }
+                    if (res.status === 401 && ACCESS_TOKEN) {
+                        clearSession()
+                        showAuthOnly()
+                    }
+                    throw new Error(err.detail || `HTTP ${res.status}`)
+                }
+                return await res.json()
+            } catch (e) {
+                throw e
+            }
+        }
+
+        async function apiForm(path, formData, retry = true) {
+            try {
+                const headers = {}
+                if (ACCESS_TOKEN) {
+                    headers.Authorization = `Bearer ${ACCESS_TOKEN}`
+                }
+                const res = await fetch(API + path, {
+                    method: 'POST',
+                    headers,
+                    body: formData,
+                })
+                if (!res.ok) {
+                    const err = await res.json().catch(() => ({}))
+                    if (
+                        res.status === 401 &&
+                        retry &&
+                        ACCESS_TOKEN &&
+                        REFRESH_TOKEN &&
+                        path !== '/auth/refresh'
+                    ) {
+                        const refreshed = await refreshAccessToken()
+                        if (refreshed) return await apiForm(path, formData, false)
                     }
                     if (res.status === 401 && ACCESS_TOKEN) {
                         clearSession()
@@ -1901,6 +2007,30 @@
             setTimeout(() => el.classList.remove('show'), 3500)
         }
 
+        function showTaskChecklist(title, steps) {
+            const panel = document.getElementById('task-checklist')
+            document.getElementById('task-checklist-title').textContent = title
+            document.getElementById('task-checklist-list').innerHTML = steps.map(s => `
+                <div class="task-step" id="task-step-${s.id}">
+                    <span class="task-step-dot"></span>
+                    <span>${s.label}</span>
+                </div>
+            `).join('')
+            panel.classList.add('show')
+        }
+
+        function markTaskStep(stepId, failed = false) {
+            const el = document.getElementById(`task-step-${stepId}`)
+            if (!el) return
+            el.classList.remove('done', 'failed')
+            el.classList.add(failed ? 'failed' : 'done')
+        }
+
+        function hideTaskChecklist(delayMs = 0) {
+            const panel = document.getElementById('task-checklist')
+            setTimeout(() => panel.classList.remove('show'), delayMs)
+        }
+
         // ══════════════════════════════════════════════════════
         // NAVIGATION
         // ══════════════════════════════════════════════════════
@@ -1914,7 +2044,7 @@
             medications: `<button class="btn btn-primary" onclick="openModal('m-med')">+ إضافة دواء</button>`,
             symptoms: `<button class="btn btn-primary" onclick="openModal('m-sym')">+ تسجيل عرض</button>`,
             family: `<button class="btn btn-primary" onclick="openFamilyModalForMember('father')">+ إضافة عائلي</button>`,
-            records: `<button class="btn btn-primary">📁 رفع تحليل</button>`,
+            records: `<button class="btn btn-primary" onclick="openLabUploadPicker()">📁 رفع تحليل</button>`,
             timeline: '', chat: `<button class="btn btn-primary" onclick="generateDoctorReport()">📄 Generate Doctor Report</button>`
         }
 
@@ -2224,6 +2354,47 @@
                 }).join('')}</div>`
             } catch (e) {
                 container.innerHTML = `<div class="empty"><div class="empty-text" style="color:var(--red)">تعذّر التحميل</div></div>`
+            }
+        }
+
+        function openLabUploadPicker() {
+            const input = document.getElementById('lab-upload-input')
+            input.value = ''
+            input.click()
+        }
+
+        async function uploadLabReport(event) {
+            const file = event?.target?.files?.[0]
+            if (!file) return
+
+            showTaskChecklist('استخراج التحليل عبر VLM', [
+                { id: 'read_upload', label: 'قراءة الملف المرفوع' },
+                { id: 'validate_input', label: 'التحقق من صلاحية الصورة' },
+                { id: 'mask_pii', label: 'إخفاء البيانات الشخصية قبل الإرسال' },
+                { id: 'prepare_prompt', label: 'تجهيز Prompt الاستخراج' },
+                { id: 'vlm_inference', label: 'تحليل الصورة عبر النموذج' },
+                { id: 'parse_response', label: 'قراءة الاستجابة المنظمة' },
+                { id: 'sanitize_output', label: 'تنظيف أي معرفات شخصية' },
+                { id: 'convert_records', label: 'تحويل النتائج إلى سجلات' },
+                { id: 'store_records', label: 'حفظ السجلات في قاعدة البيانات' },
+                { id: 'done', label: 'اكتمل الاستخراج' },
+                { id: 'refresh_ui', label: 'تحديث واجهة المستخدم' },
+            ])
+            markTaskStep('read_upload')
+
+            const formData = new FormData()
+            formData.append('file', file)
+
+            try {
+                const res = await apiForm(`/records/${UID}/extract`, formData)
+                ;(res.checklist || []).forEach(step => markTaskStep(step.id))
+                await Promise.all([loadRecords(), loadDashboard(), loadTimeline()])
+                markTaskStep('refresh_ui')
+                toast(`✓ تم استخراج وحفظ ${res.saved_records || 0} سجل`)
+                hideTaskChecklist(1400)
+            } catch (e) {
+                toast(`فشل استخراج التحليل: ${e.message}`, true)
+                hideTaskChecklist(2200)
             }
         }
 

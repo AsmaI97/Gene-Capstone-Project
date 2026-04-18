@@ -1,0 +1,13 @@
+fastapi
+uvicorn
+pydantic
+python-dotenv
+supabase
+openai
+anthropic
+PyYAML
+Jinja2
+fpdf2
+uharfbuzz
+Pillow
+python-multipart
