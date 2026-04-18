@@ -15,6 +15,8 @@ insights_pipeline.py
 - من cron job يومي
 """
 
+from __future__ import annotations
+
 import uuid
 from datetime import datetime, timezone
 

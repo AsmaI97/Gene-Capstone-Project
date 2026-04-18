@@ -6,6 +6,8 @@ Takes a PatientContext and builds two things:
   2. parameter_series — per-lab-parameter time series with deltas + trend
 """
 
+from __future__ import annotations
+
 from datetime import date
 from collections import defaultdict
 from backend.app.models.schemas import (

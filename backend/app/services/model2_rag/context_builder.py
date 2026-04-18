@@ -12,6 +12,8 @@ Model 2 — Context Builder
 لا يبحث في embeddings — هذا دور retriever.py
 """
 
+from __future__ import annotations
+
 from app.repositories.data_repo            import get_patient_context
 from app.services.model2_rag.assembler import assemble
 from app.models.schemas                    import PatientContext

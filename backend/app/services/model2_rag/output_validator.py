@@ -8,6 +8,8 @@ Enforces:
 3) Citation IDs must exist in current user context.
 """
 
+from __future__ import annotations
+
 from app.models.schemas import LLMResponse, PatientContext
 
 DIAGNOSTIC_PHRASES = [

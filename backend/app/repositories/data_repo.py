@@ -12,6 +12,8 @@ get_family_conditions()   ← جدول family_conditions
 get_previous_insights()   ← جدول insights
 """
 
+from __future__ import annotations
+
 import os
 from datetime import date, datetime
 from dotenv import load_dotenv

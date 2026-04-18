@@ -10,6 +10,8 @@ Model 2 — Chat Pipeline Orchestrator
 4. save_chat_message()     ← يحفظ في Supabase
 """
 
+from __future__ import annotations
+
 import uuid
 from datetime import datetime, timezone
 

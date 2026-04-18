@@ -11,6 +11,8 @@ Model 3 — Insight Validator
 4. هل فيه لغة تشخيصية؟
 """
 
+from __future__ import annotations
+
 import re
 from app.models.schemas import Finding, PatientContext, TrendDirection
 

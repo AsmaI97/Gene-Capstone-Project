@@ -1,6 +1,7 @@
 fastapi
 uvicorn
 pydantic
+eval_type_backport
 python-dotenv
 supabase
 openai
