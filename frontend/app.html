@@ -1816,7 +1816,7 @@ async function doSignIn() {
     if (!res) throw { detail: 'فشل الاتصال بالخادم' };
     const token = res.access_token || res.session?.access_token;
     const refresh = res.refresh_token || res.session?.refresh_token;
-    const userId = res.user?.id || res.id;
+    const userId = res.user_id || res.user?.id || res.id;
     if (!token) throw { detail: res.detail || 'فشل تسجيل الدخول' };
     ACCESS_TOKEN = token; REFRESH_TOKEN = refresh || '';
     UID = userId || '';
@@ -1824,7 +1824,7 @@ async function doSignIn() {
     localStorage.setItem('refresh_token', REFRESH_TOKEN);
     localStorage.setItem('user_id', UID);
     const me = await apiCall('GET', '/auth/me');
-    if (me?.name) { localStorage.setItem('name', me.name); }
+    if (me?.profile?.name) localStorage.setItem('name', me.profile.name);
     applyUserIdentity();
     updateStreak();
     showScreen('screen-app');
@@ -1858,7 +1858,7 @@ async function doSignUp() {
     if (!token) throw { detail: res.detail || 'فشل إنشاء الحساب' };
     ACCESS_TOKEN = token;
     REFRESH_TOKEN = res.refresh_token || res.session?.refresh_token || '';
-    UID = res.user?.id || res.id || '';
+    UID = res.user_id || res.user?.id || res.id || '';
     localStorage.setItem('access_token', ACCESS_TOKEN);
     localStorage.setItem('refresh_token', REFRESH_TOKEN);
     localStorage.setItem('user_id', UID);
@@ -2710,7 +2710,11 @@ async function init() {
     });
     if (!me.ok) throw new Error('invalid');
     const meData = await me.json().catch(() => ({}));
-    if (meData?.name) localStorage.setItem('name', meData.name);
+    if (meData?.user_id) {
+      localStorage.setItem('user_id', meData.user_id);
+      UID = meData.user_id;
+    }
+    if (meData?.profile?.name) localStorage.setItem('name', meData.profile.name);
     applyUserIdentity();
     updateStreak();
     showScreen('screen-app');

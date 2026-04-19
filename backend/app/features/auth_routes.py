@@ -55,8 +55,9 @@ class PasswordResetConfirmRequest(BaseModel):
 @router.post("/auth/signup")
 def signup(body: AuthSignupRequest):
     sb = get_supabase()
+    email = (body.email or "").strip()
     try:
-        auth_res = sb.auth.sign_up({"email": body.email, "password": body.password})
+        auth_res = sb.auth.sign_up({"email": email, "password": body.password})
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Signup failed: {exc}") from exc
 
@@ -91,23 +92,44 @@ def signup(body: AuthSignupRequest):
 
 @router.post("/auth/signin")
 def signin(body: AuthSigninRequest):
-    sb = get_supabase()
+    """
+    Use the same Auth REST path as /auth/refresh (supabase_auth_request).
+    The Python client's sign_in_with_password can return user without session
+    (e.g. email confirmation edge cases / parsing), which produced false 401s
+    while refresh_token still worked.
+    """
+    email = (body.email or "").strip()
     try:
-        auth_res = sb.auth.sign_in_with_password({"email": body.email, "password": body.password})
-    except Exception as exc:
-        raise HTTPException(status_code=401, detail=f"Signin failed: {exc}") from exc
+        data = supabase_auth_request(
+            endpoint="token",
+            payload={"email": email, "password": body.password},
+            query={"grant_type": "password"},
+        )
+    except HTTPException as exc:
+        # Supabase returns 400 for bad password / unknown user
+        if exc.status_code in (400, 401):
+            raise HTTPException(
+                status_code=401,
+                detail=getattr(exc, "detail", None) or "Invalid email or password",
+            ) from exc
+        raise
 
-    auth_user = getattr(auth_res, "user", None)
-    session = getattr(auth_res, "session", None)
-    user_id = getattr(auth_user, "id", None)
-    if not user_id or not session:
-        raise HTTPException(status_code=401, detail="Signin failed: invalid credentials")
+    access_token = data.get("access_token")
+    refresh_token = data.get("refresh_token")
+    user = data.get("user") or {}
+    user_id = user.get("id")
+    if not access_token or not user_id:
+        raise HTTPException(
+            status_code=401,
+            detail="Signin failed: no session (check email confirmation in Supabase)",
+        )
 
+    sb = get_supabase()
     profile = sb.table("users").select("id").eq("id", user_id).limit(1).execute()
     return {
         "user_id": user_id,
-        "access_token": getattr(session, "access_token", None),
-        "refresh_token": getattr(session, "refresh_token", None),
+        "access_token": access_token,
+        "refresh_token": refresh_token,
         "token_type": "bearer",
         "profile_exists": bool(profile.data),
         "message": "Signin successful",
