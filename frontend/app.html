@@ -910,9 +910,14 @@ h1,h2,h3,h4{font-family:'Cairo',sans-serif;letter-spacing:-.01em}
 .report-table tr:last-child td{border-bottom:0}
 
 /* In-view PDF capture: must stay on-screen or html2canvas often rasterizes blank */
+/* WYSIWYG with print: same card as on screen, centered A4-friendly width */
 #reportPreview.report-preview--pdf{
   max-width:794px;margin-left:auto;margin-right:auto;box-sizing:border-box;
-  background:#fff;
+  background:#fff!important;
+  border:1px solid var(--border)!important;
+  border-radius:var(--r-lg);
+  padding:32px!important;
+  box-shadow:none!important;
 }
 .report-preview--pdf .report-table th{font-size:11.5px;padding:8px 6px}
 .report-preview--pdf .report-table td{font-size:12.5px;padding:8px 6px}
@@ -1691,6 +1696,8 @@ h1,h2,h3,h4{font-family:'Cairo',sans-serif;letter-spacing:-.01em}
      ═══════════════════════════════════════════════════════════════ -->
 <div class="toast-wrap" id="toastWrap"></div>
 
+<!-- PDF download = same DOM as print (#reportPreview) — not the server FPDF file -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <!-- FAB follows the page -->
 <script>
 /* ═══════════════════════════════════════════════════════════════════
@@ -2721,25 +2728,71 @@ function printReport() {
 async function downloadPDF() {
   syncUserId();
   if (!UID) { toast('يرجى تسجيل الدخول أولاً', 'warn'); return; }
+  if (CURRENT_PAGE !== 'report') nav('report');
+  const prev = document.getElementById('reportPreview');
+  if (!prev) return;
+
+  let hasReport = prev.querySelector('.report-section');
+  if (!hasReport) {
+    toast('جارٍ تحضير التقرير...', 'ok');
+    await loadReport();
+    hasReport = prev.querySelector('.report-section');
+  }
+  if (!hasReport) {
+    toast('لا يوجد تقرير للتحميل — أنشئ التقرير بعد إضافة البيانات', 'warn');
+    return;
+  }
+  if (typeof html2pdf === 'undefined') {
+    toast('تعذّر تحميل أداة PDF — حدّث الصفحة أو تحقق من الاتصال', 'err');
+    return;
+  }
+
+  const filename = `doctor-report-${UID.slice(0,8)}.pdf`;
+  const base = {
+    margin: [8, 8, 8, 8],
+    filename,
+    image: { type: 'png', quality: 1 },
+    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+    pagebreak: { mode: ['avoid-all', 'css', 'legacy'] },
+  };
+
+  prev.classList.add('report-preview--pdf');
   try {
-    toast('جارٍ تجهيز التقرير...', 'ok');
-    const blob = await apiCall('GET', `/reports/doctor/${UID}/pdf`);
-    if (!(blob instanceof Blob) || blob.size === 0) {
-      toast('تعذّر تحميل الملف — تحقق من الخادم والبيانات', 'err');
-      return;
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    toast('جارٍ إنشاء PDF بنفس محتوى الطباعة...', 'ok');
+    prev.scrollIntoView({ block: 'start', behavior: 'auto' });
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+    const run = (foreignObject) =>
+      html2pdf()
+        .set({
+          ...base,
+          html2canvas: {
+            scale: 2,
+            useCORS: true,
+            logging: false,
+            letterRendering: false,
+            backgroundColor: '#ffffff',
+            scrollY: 0,
+            scrollX: 0,
+            foreignObjectRendering: foreignObject,
+          },
+        })
+        .from(prev)
+        .save();
+
+    try {
+      await run(true);
+    } catch (e1) {
+      console.warn('html2pdf: fallback without foreignObjectRendering', e1);
+      await run(false);
     }
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `doctor-report-${UID.slice(0,8)}.pdf`;
-    a.style.display = 'none';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
-    toast('تم تحميل التقرير 📥');
+    toast('تم التحميل — نفس عرض التقرير في الطباعة 📥', 'ok');
   } catch (e) {
-    toast('تعذّر التحميل: ' + (e.detail || 'خطأ'), 'err');
+    console.error(e);
+    toast('تعذّر إنشاء PDF — استخدم الطباعة ثم «حفظ كـ PDF»', 'err');
+  } finally {
+    prev.classList.remove('report-preview--pdf');
   }
 }
 
