@@ -885,8 +885,20 @@ h1,h2,h3,h4{font-family:'Cairo',sans-serif;letter-spacing:-.01em}
 .report-meta{font-size:13px;color:var(--muted);margin-bottom:28px;font-family:'Cairo',sans-serif;line-height:1.7}
 .report-section{margin-bottom:24px;padding-bottom:24px;border-bottom:1px solid var(--border)}
 .report-section:last-child{border-bottom:0;margin-bottom:0;padding-bottom:0}
-.report-section h3{font-size:14px;font-weight:800;color:var(--ink);margin-bottom:12px;display:flex;align-items:center;gap:8px}
-.report-section h3 span{font-family:'DM Mono',monospace;font-size:10px;color:var(--faint);letter-spacing:1px}
+/* Explicit RTL/LTR spans — flex + mixed inline text breaks Arabic shaping in html2canvas */
+.report-section h3.report-h3{
+  font-size:14px;font-weight:800;color:var(--ink);margin-bottom:12px;
+  display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;
+}
+.report-h3 .report-h3-ar{
+  display:inline-block;direction:rtl;unicode-bidi:embed;
+  font-family:'Cairo',sans-serif;font-weight:800;
+}
+.report-h3 .report-h3-en{
+  display:inline-block;direction:ltr;unicode-bidi:embed;
+  font-family:'DM Mono',monospace;font-size:10px;color:var(--faint);letter-spacing:1px;font-weight:600;
+}
+.report-section h3:not(.report-h3) span{font-family:'DM Mono',monospace;font-size:10px;color:var(--faint);letter-spacing:1px}
 .report-table{width:100%;border-collapse:collapse;font-size:13.5px;table-layout:fixed}
 /* Cairo for headers/cells — monospace + uppercase breaks Arabic shaping in UI and html2canvas PDF */
 .report-table th{
@@ -904,8 +916,8 @@ h1,h2,h3,h4{font-family:'Cairo',sans-serif;letter-spacing:-.01em}
 }
 .report-preview--pdf .report-table th{font-size:11.5px;padding:8px 6px}
 .report-preview--pdf .report-table td{font-size:12.5px;padding:8px 6px}
-.report-preview--pdf .report-section h3{font-family:'Cairo',sans-serif;flex-wrap:wrap;gap:6px}
-.report-preview--pdf .report-section h3 span{font-family:'Cairo',sans-serif;font-size:11px;opacity:.75}
+.report-preview--pdf .report-h3 .report-h3-ar{font-size:14px}
+.report-preview--pdf .report-h3 .report-h3-en{font-size:11px;opacity:.85}
 
 /* ═══════════════════════════════════════════════════════════════════
    SHARED MODAL
@@ -2668,35 +2680,36 @@ async function loadReport() {
 
 function buildReportHTML(d) {
   const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
-  const medsHtml = (d.medications||[]).map(m => `<tr><td>${esc(m.name_ar||m.name_en||'—')}</td><td>${esc(m.dosage||'—')}</td><td>${esc(m.frequency||'—')}</td><td><span class="pill ${m.is_active?'pill-ok':'pill-muted'}">${m.is_active?'نشط':'متوقف'}</span></td></tr>`).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--muted)">لا توجد أدوية</td></tr>';
-  const labsHtml = (d.recent_labs||[]).map(r => `<tr><td>${esc(r.date||'—')}</td><td>${esc(r.test_type||'—')}</td><td>${esc(r.lab_name||'—')}</td><td>${r.abnormal_count?`<span class="pill pill-warn">⚠ ${esc(r.abnormal_count)}</span>`:'<span class="pill pill-ok">طبيعي</span>'}</td></tr>`).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--muted)">لا توجد تحاليل</td></tr>';
-  const insightsHtml = (d.insights||[]).map(i => `<div class="insight-card ic-blue" style="margin-bottom:8px"><div class="insight-ic">✨</div><div class="insight-body"><p style="margin:0">${esc(i.text_ar||'')}</p></div></div>`).join('') || '<p style="color:var(--muted);font-size:14px">لا توجد رؤى متاحة</p>';
+  const medsHtml = (d.medications||[]).map(m => `<tr><td dir="auto">${esc(m.name_ar||m.name_en||'—')}</td><td dir="auto">${esc(m.dosage||'—')}</td><td dir="auto">${esc(m.frequency||'—')}</td><td dir="rtl"><span class="pill ${m.is_active?'pill-ok':'pill-muted'}">${m.is_active?'نشط':'متوقف'}</span></td></tr>`).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--muted)">لا توجد أدوية</td></tr>';
+  const labsHtml = (d.recent_labs||[]).map(r => `<tr><td dir="auto">${esc(r.date||'—')}</td><td dir="auto">${esc(r.test_type||'—')}</td><td dir="auto">${esc(r.lab_name||'—')}</td><td dir="rtl">${r.abnormal_count?`<span class="pill pill-warn">⚠ ${esc(r.abnormal_count)}</span>`:'<span class="pill pill-ok">طبيعي</span>'}</td></tr>`).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--muted)">لا توجد تحاليل</td></tr>';
+  const insightsHtml = (d.insights||[]).map(i => `<div class="insight-card ic-blue" style="margin-bottom:8px"><div class="insight-ic">✨</div><div class="insight-body"><p dir="auto" style="margin:0">${esc(i.text_ar||'')}</p></div></div>`).join('') || '<p style="color:var(--muted);font-size:14px">لا توجد رؤى متاحة</p>';
+  const h3 = (ar, en) => `<h3 class="report-h3"><span class="report-h3-ar" lang="ar">${ar}</span><span class="report-h3-en" lang="en">${esc(en)}</span></h3>`;
   return `
-  <div>
-    <h2>تقرير زيارة الطبيب</h2>
-    <div class="report-meta mono">تاريخ التقرير: ${esc(d.patient.generated_at || new Date().toLocaleDateString('ar-SA'))} · المريض: ${esc(d.patient.name || '—')} · العمر: ${esc(d.patient.age||'—')} · الجنس: ${esc(d.patient.gender||'—')}</div>
+  <div lang="ar" dir="rtl">
+    <h2 dir="rtl" lang="ar">تقرير زيارة الطبيب</h2>
+    <div class="report-meta">تاريخ التقرير: ${esc(d.patient.generated_at || new Date().toLocaleDateString('ar-SA'))} · المريض: ${esc(d.patient.name || '—')} · العمر: ${esc(d.patient.age||'—')} · الجنس: ${esc(d.patient.gender||'—')}</div>
     <div class="report-section">
-      <h3>💊 الأدوية <span>MEDICATIONS</span></h3>
+      ${h3('💊 الأدوية', 'MEDICATIONS')}
       <table class="report-table">
         <thead><tr><th>الدواء</th><th>الجرعة</th><th>التكرار</th><th>الحالة</th></tr></thead>
         <tbody>${medsHtml}</tbody>
       </table>
     </div>
     <div class="report-section">
-      <h3>🔬 آخر التحاليل <span>RECENT LABS</span></h3>
+      ${h3('🔬 آخر التحاليل', 'RECENT LABS')}
       <table class="report-table">
         <thead><tr><th>التاريخ</th><th>نوع الفحص</th><th>المختبر</th><th>النتائج</th></tr></thead>
         <tbody>${labsHtml}</tbody>
       </table>
     </div>
     <div class="report-section">
-      <h3>✨ رؤى جين AI <span>AI INSIGHTS</span></h3>
+      ${h3('✨ رؤى جين AI', 'AI INSIGHTS')}
       ${insightsHtml}
     </div>
     ${(d.recommendations||[]).length ? `
     <div class="report-section">
-      <h3>📋 التوصيات <span>RECOMMENDATIONS</span></h3>
-      <ul style="padding-right:18px;color:var(--ink-2);line-height:2">
+      ${h3('📋 التوصيات', 'RECOMMENDATIONS')}
+      <ul dir="auto" style="padding-right:18px;color:var(--ink-2);line-height:2">
         ${d.recommendations.map(r=>`<li>${esc(typeof r === 'string' ? r : (r?.text_ar || r?.text || JSON.stringify(r)))}</li>`).join('')}
       </ul>
     </div>` : ''}
