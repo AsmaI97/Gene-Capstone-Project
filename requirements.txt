@@ -11,4 +11,5 @@ Jinja2
 fpdf2
 uharfbuzz
 Pillow
+pymupdf
 python-multipart

@@ -1675,8 +1675,15 @@ let IS_CHATTING = false;
 async function apiCall(method, path, body, isForm) {
   const opts = { method, headers: {} };
   if (ACCESS_TOKEN) opts.headers['Authorization'] = `Bearer ${ACCESS_TOKEN}`;
-  if (body && !isForm) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
-  if (isForm) opts.body = body;
+  /* Multipart: pass FormData as 3rd arg, e.g. apiCall('POST', path, fd).
+     Legacy mistake was apiCall(..., null, fd) which set body=null — support that too. */
+  const formPayload = body instanceof FormData ? body : (isForm instanceof FormData ? isForm : null);
+  if (formPayload) {
+    opts.body = formPayload;
+  } else if (body != null && body !== undefined) {
+    opts.headers['Content-Type'] = 'application/json';
+    opts.body = JSON.stringify(body);
+  }
   let res = await fetch(API + path, opts).catch(() => null);
   if (!res) return null;
   if (res.status === 401 && REFRESH_TOKEN) {
@@ -2174,7 +2181,7 @@ async function handleFileUpload(input) {
   const fd = new FormData();
   fd.append('file', input.files[0]);
   try {
-    await apiCall('POST', `/records/${UID}/extract`, null, fd);
+    await apiCall('POST', `/records/${UID}/extract`, fd);
     const last = document.getElementById(steps[steps.length-1]);
     if (last) { last.className = 'prog-item done'; last.querySelector('.prog-check').className = 'prog-check pc-done'; last.querySelector('.prog-check').textContent = '✓'; }
     toast('تم رفع التقرير وتحليله بنجاح 🎉');

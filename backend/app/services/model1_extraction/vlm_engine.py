@@ -67,6 +67,109 @@ def _emit_progress(
     logger.info("[model1-checklist] %s - %s", step_id, label)
 
 
+def _is_pdf_payload(data: bytes, content_type: str | None) -> bool:
+    ct = (content_type or "").split(";")[0].strip().lower()
+    if ct == "application/pdf":
+        return True
+    return len(data) >= 4 and data[:4] == b"%PDF"
+
+
+def _sniff_image_content_type(data: bytes) -> str | None:
+    if len(data) >= 8 and data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png"
+    if len(data) >= 3 and data[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    if len(data) >= 2 and data[:2] in (b"II", b"MM"):
+        return "image/tiff"
+    if len(data) >= 2 and data[:2] == b"BM":
+        return "image/bmp"
+    return None
+
+
+def _pdf_bytes_to_png_bytes(pdf_bytes: bytes) -> bytes:
+    """
+    Rasterize PDF for the vision model: up to N pages stacked vertically.
+    """
+    try:
+        import fitz  # PyMuPDF
+    except ImportError as exc:
+        raise ExtractionConfigError(
+            "PDF uploads require PyMuPDF. Install with: pip install pymupdf"
+        ) from exc
+
+    from PIL import Image
+
+    max_pages = max(1, _get_env_int("VLM_PDF_MAX_PAGES", 3))
+    zoom = max(1.0, _get_env_float("VLM_PDF_RENDER_ZOOM", 2.0))
+
+    doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+    try:
+        page_count = doc.page_count
+        if page_count < 1:
+            raise ExtractionRequestError("PDF has no pages.")
+        n = min(page_count, max_pages)
+        mat = fitz.Matrix(zoom, zoom)
+        pil_pages: list[Image.Image] = []
+        for i in range(n):
+            page = doc.load_page(i)
+            pix = page.get_pixmap(matrix=mat, alpha=False)
+            pil_pages.append(Image.open(BytesIO(pix.tobytes("png"))).convert("RGB"))
+
+        if len(pil_pages) == 1:
+            out = BytesIO()
+            pil_pages[0].save(out, format="PNG", optimize=True)
+            return out.getvalue()
+
+        max_w = max(im.width for im in pil_pages)
+        total_h = sum(im.height for im in pil_pages)
+        combined = Image.new("RGB", (max_w, total_h), (255, 255, 255))
+        y = 0
+        for im in pil_pages:
+            combined.paste(im, (0, y))
+            y += im.height
+        out = BytesIO()
+        combined.save(out, format="PNG", optimize=True)
+        return out.getvalue()
+    finally:
+        doc.close()
+
+
+def normalize_lab_upload_to_image_bytes(
+    data: bytes,
+    content_type: str | None,
+) -> tuple[bytes, str, bool]:
+    """
+    PDFs and bare octet-stream uploads are converted or sniffed so downstream
+    steps always see a supported raster image type.
+    """
+    max_mb = _get_env_int("MAX_IMAGE_SIZE_MB", 10)
+    max_bytes = max_mb * 1024 * 1024
+    if not data:
+        raise ExtractionRequestError("Upload is empty.")
+    if len(data) > max_bytes:
+        raise ExtractionRequestError(f"Upload too large. Max allowed is {max_mb}MB.")
+
+    ct = (content_type or "").split(";")[0].strip().lower()
+
+    if _is_pdf_payload(data, ct):
+        png = _pdf_bytes_to_png_bytes(data)
+        if len(png) > max_bytes:
+            raise ExtractionRequestError(
+                f"Rendered PDF image exceeds max size ({max_mb}MB). "
+                "Try fewer pages (VLM_PDF_MAX_PAGES) or a smaller file."
+            )
+        return png, "image/png", True
+
+    if not ct or ct == "application/octet-stream":
+        sniffed = _sniff_image_content_type(data)
+        if sniffed:
+            ct = sniffed
+
+    return data, ct, False
+
+
 def _mask_private_image_regions(
     image_bytes: bytes,
     content_type: str,
@@ -194,7 +297,18 @@ async def extract_lab_report_from_image(
 ) -> LabReportData:
     """
     Extract the raw VLM JSON structure from a lab report image.
+    Accepts common image types or PDF (rasterized server-side).
     """
+    image_bytes, content_type, from_pdf = normalize_lab_upload_to_image_bytes(
+        image_bytes, content_type
+    )
+    if from_pdf:
+        _emit_progress(
+            progress_callback,
+            "pdf_rasterize",
+            "Rasterized PDF to PNG for analysis",
+        )
+
     _emit_progress(progress_callback, "validate_input", "Validated image payload")
     validate_image_bytes(image_bytes=image_bytes, content_type=content_type)
 
