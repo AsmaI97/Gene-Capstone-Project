@@ -897,16 +897,10 @@ h1,h2,h3,h4{font-family:'Cairo',sans-serif;letter-spacing:-.01em}
 .report-table td{padding:10px 10px;border-bottom:1px solid var(--border);color:var(--ink-2);vertical-align:top;line-height:1.55;word-break:break-word;overflow-wrap:anywhere}
 .report-table tr:last-child td{border-bottom:0}
 
-/* PDF capture clone — fixed width avoids RTL/html2canvas clipping content to one side */
-#pdf-export-root{
-  box-sizing:border-box;background:#fff;
-  font-family:'Cairo','Segoe UI','Tahoma',sans-serif;
-  -webkit-font-smoothing:antialiased;
-  direction:rtl;
-}
-#pdf-export-root .report-preview,
-#pdf-export-root .report-preview--pdf{
-  width:100%;max-width:100%;margin:0;box-sizing:border-box;
+/* In-view PDF capture: must stay on-screen or html2canvas often rasterizes blank */
+#reportPreview.report-preview--pdf{
+  max-width:794px;margin-left:auto;margin-right:auto;box-sizing:border-box;
+  background:#fff;
 }
 .report-preview--pdf .report-table th{font-size:11.5px;padding:8px 6px}
 .report-preview--pdf .report-table td{font-size:12.5px;padding:8px 6px}
@@ -2736,8 +2730,6 @@ async function downloadPDF() {
   }
 
   const filename = `doctor-report-${UID.slice(0,8)}.pdf`;
-  /* ~A4 width at 96dpi — explicit box stops RTL + grid parents from shifting the raster */
-  const PDF_EXPORT_W = 794;
   const buildOpt = () => ({
     margin: [10, 10, 10, 10],
     filename,
@@ -2750,49 +2742,25 @@ async function downloadPDF() {
       backgroundColor: '#ffffff',
       scrollY: 0,
       scrollX: 0,
-      /* foreignObjectRendering often mispositions RTL content in the canvas */
       foreignObjectRendering: false,
     },
     jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
     pagebreak: { mode: ['css', 'legacy'] },
   });
 
-  const box = document.createElement('div');
-  box.id = 'pdf-export-root';
-  box.setAttribute('dir', 'rtl');
-  box.style.cssText = [
-    'position:fixed',
-    'left:-12000px',
-    'top:0',
-    'width:' + PDF_EXPORT_W + 'px',
-    'max-width:' + PDF_EXPORT_W + 'px',
-    'box-sizing:border-box',
-    'padding:20px 24px',
-    'background:#fff',
-    'overflow:visible',
-    'z-index:0',
-  ].join(';');
-
-  const inner = prev.cloneNode(true);
-  inner.classList.add('report-preview--pdf');
-  inner.style.width = '100%';
-  inner.style.margin = '0';
-  inner.style.maxWidth = '100%';
-  box.appendChild(inner);
-  document.body.appendChild(box);
-
+  prev.classList.add('report-preview--pdf');
   try {
     if (document.fonts && document.fonts.ready) await document.fonts.ready;
     toast('جارٍ إنشاء ملف PDF...', 'ok');
-    window.scrollTo(0, 0);
+    prev.scrollIntoView({ block: 'start', behavior: 'auto' });
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-    await html2pdf().set(buildOpt()).from(box).save();
+    await html2pdf().set(buildOpt()).from(prev).save();
     toast('تم تحميل التقرير 📥', 'ok');
   } catch (e) {
     console.error(e);
     toast('تعذّر إنشاء PDF — جرّب الطباعة ثم «حفظ كـ PDF»', 'err');
   } finally {
-    box.remove();
+    prev.classList.remove('report-preview--pdf');
   }
 }
 
