@@ -69,7 +69,21 @@ async def extract_record_from_image(
         checklist.append({"id": step_id, "label": label, "done": True})
 
     raw_bytes = await file.read()
-    content_type = file.content_type or ""
+    content_type = (file.content_type or "").split(";")[0].strip().lower()
+    fname = (file.filename or "").lower()
+    if not content_type or content_type == "application/octet-stream":
+        if fname.endswith(".pdf"):
+            content_type = "application/pdf"
+        elif fname.endswith(".png"):
+            content_type = "image/png"
+        elif fname.endswith(".jpg") or fname.endswith(".jpeg"):
+            content_type = "image/jpeg"
+        elif fname.endswith(".webp"):
+            content_type = "image/webp"
+        elif fname.endswith(".tif") or fname.endswith(".tiff"):
+            content_type = "image/tiff"
+        elif fname.endswith(".bmp"):
+            content_type = "image/bmp"
     progress("read_upload", "Read uploaded lab image")
 
     try:
@@ -91,6 +105,16 @@ async def extract_record_from_image(
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except ExtractionConfigError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+    if not records:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "لم يُحفظ أي صف نتائج رقمية. قد تكون الصورة غير واضحة، أو التقرير بدون قيم/مدى مرجعي، "
+                "أو النموذج غير مدعوم. جرّب صورة أوضح أو لوحة تحاليل قياسية. "
+                "(No quantified rows parsed; check image clarity and reference ranges.)"
+            ),
+        )
 
     refresh = trigger_insights_refresh(user_id, source="lab_report_extract")
     return {

@@ -19,15 +19,15 @@ import yaml
 from jinja2 import BaseLoader, Environment
 from openai import AsyncOpenAI
 
-from backend.app.repositories.data_repo import insert_lab_records
-from backend.app.services.model1_extraction.exceptions import (
+from app.repositories.data_repo import insert_lab_records
+from app.services.model1_extraction.exceptions import (
     ExtractionConfigError,
     ExtractionProviderError,
     ExtractionRequestError,
     ExtractionResponseParseError,
 )
-from backend.app.services.model1_extraction.parser import LabReportData, parse_vlm_json
-from backend.app.services.model1_extraction.validator import (
+from app.services.model1_extraction.parser import LabReportData, parse_vlm_json
+from app.services.model1_extraction.validator import (
     convert_lab_report_data_to_lab_records,
 )
 

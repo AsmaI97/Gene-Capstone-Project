@@ -505,6 +505,8 @@ h1,h2,h3,h4{font-family:'Cairo',sans-serif;letter-spacing:-.01em}
 .upload-zone h3{font-size:17px;font-weight:800;color:var(--ink);margin-bottom:6px}
 .upload-zone p{font-size:13.5px;color:var(--muted);margin-bottom:20px}
 .upload-zone input[type=file]{display:none}
+.upload-zone .upload-actions{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-items:center;margin-top:8px}
+.upload-zone button[type=button].btn{position:relative;z-index:2;pointer-events:auto}
 .upload-or{
   display:flex;align-items:center;gap:12px;margin:14px 0;font-size:13px;color:var(--faint);
 }
@@ -1338,16 +1340,18 @@ h1,h2,h3,h4{font-family:'Cairo',sans-serif;letter-spacing:-.01em}
     </div>
   </div>
 
-  <!-- Upload -->
-  <label class="upload-zone" id="uploadZone" for="file-upload">
+  <!-- Upload (div, not label — avoids broken button + file association in RTL) -->
+  <div class="upload-zone" id="uploadZone" role="button" tabindex="0" aria-label="منطقة رفع التقرير">
     <div class="uz-ic">🧬</div>
     <h3>ارفع تقريرك المختبري</h3>
     <p>صورة أو PDF من مختبرك — جين تقرأه وتنظّمه تلقائياً</p>
-    <button class="btn btn-royal no-print" onclick="event.preventDefault();document.getElementById('file-upload').click()">اختر ملفاً</button>
+    <div class="upload-actions">
+      <button type="button" class="btn btn-royal no-print" id="uploadPickBtn">اختر ملفاً</button>
+    </div>
     <div class="upload-or">أو</div>
     <p style="font-size:12.5px;color:var(--faint)">اسحب الملف وأفلته هنا</p>
-    <input type="file" id="file-upload" accept="image/*,.pdf" onchange="handleFileUpload(this)"/>
-  </label>
+    <input type="file" id="file-upload" accept="image/*,.pdf,application/pdf" onchange="handleFileUpload(this)"/>
+  </div>
 
   <!-- VLM progress -->
   <div class="vlm-progress" id="vlmProgress">
@@ -1671,7 +1675,67 @@ let CURRENT_PAGE = 'dashboard';
 let CHAT_SESSION = null;
 let IS_CHATTING = false;
 
+/* ── USER ID (path param must match JWT; repair if localStorage was cleared) ── */
+function parseJwtSub(token) {
+  if (!token || typeof token !== 'string') return '';
+  try {
+    const base64Url = token.split('.')[1];
+    if (!base64Url) return '';
+    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+    const json = decodeURIComponent(
+      atob(base64).split('').map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join('')
+    );
+    const payload = JSON.parse(json);
+    return payload.sub || '';
+  } catch (_) { return ''; }
+}
+function syncUserId() {
+  let u = (localStorage.getItem('user_id') || '').trim();
+  if (!u) {
+    u = parseJwtSub(ACCESS_TOKEN);
+    if (u) localStorage.setItem('user_id', u);
+  }
+  UID = u;
+  return u;
+}
+
 /* ── API HELPER ──────────────────────────────────────────────────── */
+/** Multipart upload: rebuild FormData on 401 retry (stream can only be read once). */
+async function apiCallMultipart(method, path, buildForm) {
+  const runOnce = async (token) => {
+    const opts = { method, headers: {} };
+    if (token) opts.headers['Authorization'] = `Bearer ${token}`;
+    opts.body = buildForm();
+    return fetch(API + path, opts);
+  };
+  let res = await runOnce(ACCESS_TOKEN).catch(() => null);
+  if (!res) return null;
+  if (res.status === 401 && REFRESH_TOKEN) {
+    const r = await fetch(API + '/auth/refresh', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: REFRESH_TOKEN })
+    }).catch(() => null);
+    if (r && r.ok) {
+      const d = await r.json();
+      ACCESS_TOKEN = d.access_token || d.session?.access_token || '';
+      if (ACCESS_TOKEN) {
+        localStorage.setItem('access_token', ACCESS_TOKEN);
+        if (d.refresh_token) {
+          REFRESH_TOKEN = d.refresh_token;
+          localStorage.setItem('refresh_token', REFRESH_TOKEN);
+        }
+        res = await runOnce(ACCESS_TOKEN).catch(() => null);
+        if (!res) return null;
+      }
+    } else { logout(); return null; }
+  }
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw { status: res.status, detail: errData.detail || 'خطأ في الخادم' };
+  }
+  return res.json().catch(() => null);
+}
+
 async function apiCall(method, path, body, isForm) {
   const opts = { method, headers: {} };
   if (ACCESS_TOKEN) opts.headers['Authorization'] = `Bearer ${ACCESS_TOKEN}`;
@@ -1947,6 +2011,7 @@ function finishOnboarding() {
    DASHBOARD
    ══════════════════════════════════════════════════════════════════ */
 async function loadDashboard() {
+  syncUserId();
   if (!UID) return;
   const days = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
   const now = new Date();
@@ -2081,7 +2146,12 @@ async function dismissInsight(id) {
    RECORDS
    ══════════════════════════════════════════════════════════════════ */
 async function loadRecords() {
-  if (!UID) return;
+  syncUserId();
+  if (!UID) {
+    const sub = document.getElementById('recordsSub');
+    if (sub) sub.textContent = 'تعذّر تحديد المستخدم — أعد تسجيل الدخول';
+    return;
+  }
   try {
     const recs = await apiCall('GET', `/records/${UID}`);
     const sub = document.getElementById('recordsSub');
@@ -2099,7 +2169,10 @@ async function loadRecords() {
 
 function buildRecordCard(r) {
   const date = r.test_date ? new Date(r.test_date).toLocaleDateString('ar-SA') : '—';
-  const abnCount = r.abnormal_count || 0;
+  const abnCount = (r.abnormal_count != null && r.abnormal_count !== '')
+    ? r.abnormal_count
+    : (r.results || []).filter(res =>
+        res.status === 'abnormal_low' || res.status === 'abnormal_high').length;
   const resultsHtml = (r.results||[]).map(res => {
     const cls = res.status === 'abnormal_low' || res.status === 'abnormal_high' ? 'abnormal'
       : res.is_critical ? 'critical' : '';
@@ -2154,42 +2227,54 @@ function setupRecordFilters(recs) {
 }
 
 async function handleFileUpload(input) {
-  if (!input.files[0] || !UID) return;
+  const file = input.files && input.files[0];
+  if (!file) return;
+  syncUserId();
+  if (!UID) {
+    toast('لم يُعثر على معرّف المستخدم — أعد تسجيل الدخول', 'err');
+    return;
+  }
   const prog = document.getElementById('vlmProgress');
   if (prog) prog.classList.add('on');
   const steps = ['vp1','vp2','vp3','vp4','vp5'];
-  const stepLabels = [
-    'مسح البيانات الخاصة وحماية خصوصيتك',
-    'قراءة القيم المختبرية بتقنية VLM',
-    'تصنيف النتائج (طبيعي / غير طبيعي)',
-    'توليد رؤى صحية مخصصة',
-    'حفظ التقرير في خزانتك'
-  ];
-  for (let i = 0; i < steps.length; i++) {
-    const el = document.getElementById(steps[i]);
-    if (el) {
-      el.className = 'prog-item active';
-      el.querySelector('.prog-check').className = 'prog-check pc-active';
-      el.querySelector('.prog-check').textContent = '⟳';
-    }
-    if (i > 0) {
-      const prev = document.getElementById(steps[i-1]);
-      if (prev) { prev.className = 'prog-item done'; prev.querySelector('.prog-check').className = 'prog-check pc-done'; prev.querySelector('.prog-check').textContent = '✓'; }
-    }
-    await new Promise(r => setTimeout(r, i === 1 ? 400 : 600));
-  }
-  const fd = new FormData();
-  fd.append('file', input.files[0]);
+  const resetSteps = () => {
+    steps.forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.className = 'prog-item';
+      const ch = el.querySelector('.prog-check');
+      if (ch) { ch.className = 'prog-check pc-wait'; ch.textContent = '○'; }
+    });
+  };
+  resetSteps();
   try {
-    await apiCall('POST', `/records/${UID}/extract`, fd);
-    const last = document.getElementById(steps[steps.length-1]);
-    if (last) { last.className = 'prog-item done'; last.querySelector('.prog-check').className = 'prog-check pc-done'; last.querySelector('.prog-check').textContent = '✓'; }
-    toast('تم رفع التقرير وتحليله بنجاح 🎉');
-    setTimeout(() => { if (prog) prog.classList.remove('on'); loadRecords(); }, 1200);
-  } catch(e) {
+    const data = await apiCallMultipart('POST', `/records/${UID}/extract`, () => {
+      const fd = new FormData();
+      fd.append('file', file, file.name || 'report');
+      return fd;
+    });
+    steps.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.className = 'prog-item done';
+        const ch = el.querySelector('.prog-check');
+        if (ch) { ch.className = 'prog-check pc-done'; ch.textContent = '✓'; }
+      }
+    });
+    const saved = data && (data.saved_records != null ? data.saved_records : data.saved);
+    if (saved === 0) {
+      toast('لم تُحفظ أي نتيجة رقمية — جرّب صورة أوضح أو تقريراً يحتوي قيماً وأرقاماً مرجعية', 'warn');
+    } else {
+      toast('تم رفع التقرير وتحليله بنجاح 🎉');
+    }
+    setTimeout(() => { if (prog) prog.classList.remove('on'); loadRecords(); }, 800);
+  } catch (e) {
     if (prog) prog.classList.remove('on');
-    toast('تعذّر معالجة الملف: ' + (e.detail || 'خطأ'), 'err');
+    const d = e.detail;
+    const msg = Array.isArray(d) ? d.map(x => x.msg || x).join(' — ') : (d || 'خطأ');
+    toast('تعذّر معالجة الملف: ' + msg, 'err');
   }
+  input.value = '';
 }
 
 /* ══════════════════════════════════════════════════════════════════
@@ -2683,13 +2768,31 @@ document.querySelectorAll('.nav-links a').forEach(a => {
    DRAG & DROP UPLOAD
    ══════════════════════════════════════════════════════════════════ */
 const uz = document.getElementById('uploadZone');
-if (uz) {
+const fu = document.getElementById('file-upload');
+const pickBtn = document.getElementById('uploadPickBtn');
+if (pickBtn && fu) {
+  pickBtn.addEventListener('click', e => { e.stopPropagation(); fu.click(); });
+}
+if (uz && fu) {
+  uz.addEventListener('click', e => {
+    if (e.target.closest('button')) return;
+    fu.click();
+  });
+  uz.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fu.click(); }
+  });
   uz.addEventListener('dragover', e => { e.preventDefault(); uz.classList.add('drag-over'); });
   uz.addEventListener('dragleave', () => uz.classList.remove('drag-over'));
   uz.addEventListener('drop', e => {
-    e.preventDefault(); uz.classList.remove('drag-over');
+    e.preventDefault();
+    uz.classList.remove('drag-over');
     const file = e.dataTransfer?.files?.[0];
-    if (file) { const dt = new DataTransfer(); dt.items.add(file); document.getElementById('file-upload').files = dt.files; handleFileUpload(document.getElementById('file-upload')); }
+    if (file) {
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      fu.files = dt.files;
+      handleFileUpload(fu);
+    }
   });
 }
 
@@ -2704,10 +2807,11 @@ async function init() {
     tl.textContent = `${days[today.getDay()]} · ${today.toLocaleDateString('ar-SA')}`;
   }
 
-  if (!ACCESS_TOKEN || !UID) {
+  if (!ACCESS_TOKEN) {
     showScreen('screen-signin');
     return;
   }
+  syncUserId();
 
   /* Validate the stored token is still accepted by the backend.
      If the server is down or returns 401, fall back to sign-in. */
