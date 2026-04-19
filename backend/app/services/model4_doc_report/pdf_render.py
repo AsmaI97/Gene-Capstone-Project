@@ -1,7 +1,8 @@
 """
 File: pdf_render.py
-Purpose: Render doctor report payload data into PDF bytes.
-Used by: `services/model4_doc_report/doc_report_service.py`.
+Purpose: Render doctor report payload into PDF bytes with correct Arabic shaping.
+Uses fpdf2 + uharfbuzz (set_text_shaping) and bundled Noto Sans Arabic.
+Content mirrors the frontend report preview (medications, labs, insights, recommendations).
 """
 
 from __future__ import annotations
@@ -10,125 +11,108 @@ from pathlib import Path
 
 from fpdf import FPDF
 
+_FONT_DIR = Path(__file__).resolve().parent / "fonts"
+_NOTO_AR = _FONT_DIR / "NotoSansArabic-Regular.ttf"
+
 
 class PDFRenderService:
-    def __init__(self):
-        self.font_path = self._resolve_font_path()
-        self._font_registered = False
-
     def render(self, payload) -> bytes:
         data = payload.model_dump()
         pdf = FPDF()
-        pdf.set_auto_page_break(auto=True, margin=12)
+        pdf.set_auto_page_break(auto=True, margin=14)
+        pdf.set_margins(12, 12, 12)
         pdf.add_page()
 
-        self._set_font(pdf, size=17)
-        pdf.cell(0, 10, "Doctor Visit Report / تقرير زيارة الطبيب", new_x="LMARGIN", new_y="NEXT")
+        if not _NOTO_AR.exists():
+            pdf.set_font("Helvetica", size=11)
+            pdf.multi_cell(
+                0,
+                8,
+                "Missing font: backend/app/services/model4_doc_report/fonts/NotoSansArabic-Regular.ttf",
+            )
+            return bytes(pdf.output())
 
-        self._set_font(pdf, size=11)
-        patient = data.get("patient", {})
-        meta_line = (
-            f"Patient: {patient.get('name', '—')} | "
-            f"Age: {patient.get('age', '—')} | "
-            f"Gender: {patient.get('gender', '—')} | "
-            f"Generated: {patient.get('generated_at', '—')}"
+        pdf.add_font("NotoArabic", "", str(_NOTO_AR))
+        pdf.set_font("NotoArabic", size=11)
+        pdf.set_text_shaping(True)
+
+        w = pdf.w - pdf.l_margin - pdf.r_margin
+
+        pdf.set_font("NotoArabic", size=18)
+        pdf.multi_cell(w, 10, "تقرير زيارة الطبيب", align="R")
+        pdf.ln(2)
+
+        patient = data.get("patient") or {}
+        pdf.set_font("NotoArabic", size=10)
+        meta = (
+            f"تاريخ التقرير: {patient.get('generated_at') or '—'} · "
+            f"المريض: {patient.get('name') or '—'} · "
+            f"العمر: {patient.get('age') or '—'} · "
+            f"الجنس: {patient.get('gender') or '—'}"
         )
-        self._write(pdf, meta_line, line_height=7)
-        pdf.ln(1)
+        pdf.multi_cell(w, 6, meta, align="R")
+        pdf.ln(5)
 
-        self._section(pdf, "1) Active Conditions / الحالات النشطة")
-        conditions = data.get("conditions") or []
-        if conditions:
-            for c in conditions:
-                self._write(pdf, f"- {c.get('name', '—')} ({c.get('status', 'active')})")
-        else:
-            self._write(pdf, "- No active conditions recorded")
-
-        self._section(pdf, "2) Current Medications / الأدوية الحالية")
+        self._section_title(pdf, w, "💊 الأدوية", "MEDICATIONS")
         meds = data.get("medications") or []
+        pdf.set_font("NotoArabic", size=10)
         if meds:
             for m in meds:
-                med_line = (
-                    f"- {m.get('name_ar') or m.get('name_en') or '—'} | "
-                    f"Dose: {m.get('dosage') or '—'} | "
-                    f"Freq: {m.get('frequency') or '—'}"
-                )
-                self._write(pdf, med_line)
+                name = m.get("name_ar") or m.get("name_en") or "—"
+                dose = str(m.get("dosage") or "—")
+                freq = str(m.get("frequency") or "—")
+                status = "نشط" if m.get("is_active") else "متوقف"
+                line = f"الدواء: {name}  |  الجرعة: {dose}  |  التكرار: {freq}  |  الحالة: {status}"
+                pdf.multi_cell(w, 6, line, align="R")
+                pdf.ln(1)
         else:
-            self._write(pdf, "- No active medications")
+            pdf.multi_cell(w, 7, "لا توجد أدوية", align="R")
 
-        self._section(pdf, "3) Recent Labs (abnormal flags) / نتائج المختبر")
+        pdf.ln(4)
+        self._section_title(pdf, w, "🔬 آخر التحاليل", "RECENT LABS")
         labs = data.get("recent_labs") or []
+        pdf.set_font("NotoArabic", size=10)
         if labs:
             for lab in labs:
-                header = (
-                    f"- {lab.get('date') or '—'} | {lab.get('test_type') or '—'} | "
-                    f"{lab.get('lab_name') or '—'} | abnormal: {lab.get('abnormal_count', 0)}"
-                )
-                self._write(pdf, header)
-                for r in (lab.get("results") or [])[:10]:
-                    row = (
-                        f"  * {r.get('parameter_name') or '—'}: "
-                        f"{r.get('value') or '—'} {r.get('unit') or ''} ({r.get('status') or '—'})"
-                    )
-                    self._write(pdf, row, line_height=5)
-        else:
-            self._write(pdf, "- No recent lab records")
-
-        self._section(pdf, "4) Family History / التاريخ العائلي")
-        family = data.get("family_history") or []
-        if family:
-            for f in family:
+                cnt = lab.get("abnormal_count") or 0
+                res = f"غير طبيعي ({cnt})" if cnt else "طبيعي"
                 line = (
-                    f"- {f.get('relationship') or '—'}: {f.get('condition_name') or '—'} "
-                    f"(onset age: {f.get('age_of_onset') or '—'}, status: {f.get('status') or '—'})"
+                    f"التاريخ: {lab.get('date') or '—'}  |  "
+                    f"الفحص: {lab.get('test_type') or '—'}  |  "
+                    f"المختبر: {lab.get('lab_name') or '—'}  |  "
+                    f"النتائج: {res}"
                 )
-                self._write(pdf, line)
+                pdf.multi_cell(w, 6, line, align="R")
+                pdf.ln(1)
         else:
-            self._write(pdf, "- No family history entries")
+            pdf.multi_cell(w, 7, "لا توجد تحاليل", align="R")
 
-        self._section(pdf, "5) Flagged Concerns / المخاوف المعلّمة")
+        pdf.ln(4)
+        self._section_title(pdf, w, "✨ رؤى جين AI", "AI INSIGHTS")
         insights = data.get("insights") or []
+        pdf.set_font("NotoArabic", size=10)
         if insights:
             for i in insights:
-                self._write(pdf, f"- [{i.get('severity') or 'info'}] {i.get('text_ar') or ''}")
+                t = (i.get("text_ar") or "").strip()
+                if t:
+                    pdf.multi_cell(w, 6, f"• {t}", align="R")
+                    pdf.ln(1)
         else:
-            self._write(pdf, "- No flagged concerns")
+            pdf.multi_cell(w, 7, "لا توجد رؤى متاحة", align="R")
 
-        self._section(pdf, "6) Recommendations / توصيات")
-        for rec in (data.get("recommendations") or []):
-            self._write(pdf, f"- {rec}")
+        recs = data.get("recommendations") or []
+        if recs:
+            pdf.ln(3)
+            self._section_title(pdf, w, "📋 التوصيات", "RECOMMENDATIONS")
+            pdf.set_font("NotoArabic", size=10)
+            for rec in recs:
+                line = rec if isinstance(rec, str) else str(rec)
+                pdf.multi_cell(w, 6, f"• {line}", align="R")
+                pdf.ln(1)
 
-        raw = pdf.output()
-        return bytes(raw)
+        return bytes(pdf.output())
 
-    def _resolve_font_path(self) -> str | None:
-        candidates = [
-            Path("C:/Windows/Fonts/arial.ttf"),
-            Path("C:/Windows/Fonts/tahoma.ttf"),
-            Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
-            Path("/Library/Fonts/Arial Unicode.ttf"),
-        ]
-        for path in candidates:
-            if path.exists():
-                return str(path)
-        return None
-
-    def _set_font(self, pdf: FPDF, size: int = 11) -> None:
-        if self.font_path:
-            if not self._font_registered:
-                pdf.add_font("ReportFont", "", self.font_path)
-                self._font_registered = True
-            pdf.set_font("ReportFont", size=size)
-        else:
-            pdf.set_font("Helvetica", size=size)
-
-    def _section(self, pdf: FPDF, title: str) -> None:
-        pdf.ln(2)
-        self._set_font(pdf, size=13)
-        self._write(pdf, title, line_height=7)
-        self._set_font(pdf, size=11)
-
-    def _write(self, pdf: FPDF, text: str, line_height: int = 6) -> None:
-        width = max(pdf.w - pdf.l_margin - pdf.r_margin, 80)
-        pdf.multi_cell(width, line_height, text)
+    def _section_title(self, pdf: FPDF, w: float, ar: str, en: str) -> None:
+        pdf.set_font("NotoArabic", size=12)
+        pdf.multi_cell(w, 8, f"{ar}  ({en})", align="R")
+        pdf.ln(1)
