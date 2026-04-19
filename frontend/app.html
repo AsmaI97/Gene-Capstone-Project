@@ -911,8 +911,23 @@ h1,h2,h3,h4{font-family:'Cairo',sans-serif;letter-spacing:-.01em}
 
 /* In-view PDF capture: must stay on-screen or html2canvas often rasterizes blank */
 /* WYSIWYG with print: same card as on screen, centered A4-friendly width */
+/* During PDF: single column + centered wrapper — fixes html2pdf shifting content left (RTL/grid) */
+#page-report .report-layout.report-layout--pdf-capture{
+  display:block!important;
+  max-width:794px!important;
+  width:100%!important;
+  margin-left:auto!important;
+  margin-right:auto!important;
+}
+#page-report .report-layout.report-layout--pdf-capture .report-card-actions{
+  display:none!important;
+}
 #reportPreview.report-preview--pdf{
-  max-width:794px;margin-left:auto;margin-right:auto;box-sizing:border-box;
+  width:100%!important;
+  max-width:none!important;
+  margin-left:auto!important;
+  margin-right:auto!important;
+  box-sizing:border-box;
   background:#fff!important;
   border:1px solid var(--border)!important;
   border-radius:var(--r-lg);
@@ -2749,14 +2764,17 @@ async function downloadPDF() {
 
   const filename = `doctor-report-${UID.slice(0,8)}.pdf`;
   const base = {
-    margin: [8, 8, 8, 8],
+    /* top, right, bottom, left (mm) — equal so output is not biased sideways */
+    margin: [10, 10, 10, 10],
     filename,
     image: { type: 'png', quality: 1 },
     jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
     pagebreak: { mode: ['avoid-all', 'css', 'legacy'] },
   };
 
+  const reportLayout = document.querySelector('#page-report .report-layout');
   prev.classList.add('report-preview--pdf');
+  if (reportLayout) reportLayout.classList.add('report-layout--pdf-capture');
   try {
     if (document.fonts && document.fonts.ready) await document.fonts.ready;
     toast('جارٍ إنشاء PDF بنفس محتوى الطباعة...', 'ok');
@@ -2793,6 +2811,7 @@ async function downloadPDF() {
     toast('تعذّر إنشاء PDF — استخدم الطباعة ثم «حفظ كـ PDF»', 'err');
   } finally {
     prev.classList.remove('report-preview--pdf');
+    if (reportLayout) reportLayout.classList.remove('report-layout--pdf-capture');
   }
 }
 
