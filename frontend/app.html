@@ -945,7 +945,9 @@ h1,h2,h3,h4{font-family:'Cairo',sans-serif;letter-spacing:-.01em}
    ═══════════════════════════════════════════════════════════════════ */
 @media print{
   .app-nav,.fab,.toast-wrap,.modal-back,.no-print{display:none!important}
-  .page{display:block!important}
+  .page{display:none!important}
+  #page-report{display:block!important}
+  #page-report .report-actions-box{display:none!important}
   body{background:#fff}
 }
 @media(max-width:768px){
@@ -1628,7 +1630,7 @@ h1,h2,h3,h4{font-family:'Cairo',sans-serif;letter-spacing:-.01em}
         <div style="display:flex;flex-direction:column;gap:10px">
           <button class="btn btn-lime btn-full" onclick="loadReport()">🔄 تحديث التقرير</button>
           <button class="btn btn-royal btn-full" onclick="downloadPDF()">📥 تحميل PDF</button>
-          <button class="btn btn-ghost btn-full" onclick="window.print()">🖨️ طباعة</button>
+          <button class="btn btn-ghost btn-full" onclick="printReport()">🖨️ طباعة</button>
         </div>
         <div style="margin-top:16px;padding:12px 14px;background:var(--ok-bg);border-radius:var(--r-sm);border:1px solid rgba(16,185,129,.2)">
           <div style="font-size:12.5px;font-weight:700;color:#047857">💡 نصيحة</div>
@@ -2168,6 +2170,7 @@ async function loadRecords() {
 }
 
 function buildRecordCard(r) {
+  const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
   const date = r.test_date ? new Date(r.test_date).toLocaleDateString('ar-SA') : '—';
   const abnCount = (r.abnormal_count != null && r.abnormal_count !== '')
     ? r.abnormal_count
@@ -2179,19 +2182,19 @@ function buildRecordCard(r) {
     const statusText = {normal:'طبيعي',abnormal_low:'منخفض',abnormal_high:'مرتفع',borderline:'حدّي'}[res.status] || res.status;
     const statusCls = {normal:'pill-ok',abnormal_low:'pill-warn',abnormal_high:'pill-err',borderline:'pill-warn'}[res.status] || 'pill-muted';
     return `<div class="res-item ${cls}">
-      <div class="ri-name">${res.parameter_name_ar || res.parameter_name}</div>
-      <div class="ri-val">${res.value}</div>
-      <div class="ri-unit">${res.unit || ''}</div>
-      <div style="margin-top:5px"><span class="pill ${statusCls}">${statusText}</span></div>
-      <div class="ri-range">${res.reference_range_low}–${res.reference_range_high} ${res.unit||''}</div>
+      <div class="ri-name">${esc(res.parameter_name_ar || res.parameter_name || '—')}</div>
+      <div class="ri-val">${esc(res.value ?? '—')}</div>
+      <div class="ri-unit">${esc(res.unit || '')}</div>
+      <div style="margin-top:5px"><span class="pill ${statusCls}">${esc(statusText)}</span></div>
+      <div class="ri-range">${esc(res.reference_range_low ?? '—')}–${esc(res.reference_range_high ?? '—')} ${esc(res.unit||'')}</div>
     </div>`;
   }).join('');
   return `<div class="rec-card" data-abnormal="${abnCount > 0}">
     <div class="rec-card-head" onclick="toggleRec(this)">
       <div>
-        <h3>${r.test_type || r.lab_name || 'تحليل'}</h3>
+        <h3>${esc(r.test_type || r.lab_name || 'تحليل')}</h3>
         <div class="rec-meta-row">
-          <span class="rec-meta">${r.lab_name || ''}</span>
+          <span class="rec-meta">${esc(r.lab_name || '')}</span>
           <span class="rec-sep"></span>
           <span class="rec-meta mono">${date}</span>
         </div>
@@ -2647,13 +2650,14 @@ async function loadReport() {
 }
 
 function buildReportHTML(d) {
-  const medsHtml = (d.medications||[]).map(m => `<tr><td>${m.name_ar||m.name_en||'—'}</td><td>${m.dosage||'—'}</td><td>${m.frequency||'—'}</td><td><span class="pill ${m.is_active?'pill-ok':'pill-muted'}">${m.is_active?'نشط':'متوقف'}</span></td></tr>`).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--muted)">لا توجد أدوية</td></tr>';
-  const labsHtml = (d.recent_labs||[]).map(r => `<tr><td>${r.date||'—'}</td><td>${r.test_type||'—'}</td><td>${r.lab_name||'—'}</td><td>${r.abnormal_count?`<span class="pill pill-warn">⚠ ${r.abnormal_count}</span>`:'<span class="pill pill-ok">طبيعي</span>'}</td></tr>`).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--muted)">لا توجد تحاليل</td></tr>';
-  const insightsHtml = (d.insights||[]).map(i => `<div class="insight-card ic-blue" style="margin-bottom:8px"><div class="insight-ic">✨</div><div class="insight-body"><p style="margin:0">${i.text_ar||''}</p></div></div>`).join('') || '<p style="color:var(--muted);font-size:14px">لا توجد رؤى متاحة</p>';
+  const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  const medsHtml = (d.medications||[]).map(m => `<tr><td>${esc(m.name_ar||m.name_en||'—')}</td><td>${esc(m.dosage||'—')}</td><td>${esc(m.frequency||'—')}</td><td><span class="pill ${m.is_active?'pill-ok':'pill-muted'}">${m.is_active?'نشط':'متوقف'}</span></td></tr>`).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--muted)">لا توجد أدوية</td></tr>';
+  const labsHtml = (d.recent_labs||[]).map(r => `<tr><td>${esc(r.date||'—')}</td><td>${esc(r.test_type||'—')}</td><td>${esc(r.lab_name||'—')}</td><td>${r.abnormal_count?`<span class="pill pill-warn">⚠ ${esc(r.abnormal_count)}</span>`:'<span class="pill pill-ok">طبيعي</span>'}</td></tr>`).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--muted)">لا توجد تحاليل</td></tr>';
+  const insightsHtml = (d.insights||[]).map(i => `<div class="insight-card ic-blue" style="margin-bottom:8px"><div class="insight-ic">✨</div><div class="insight-body"><p style="margin:0">${esc(i.text_ar||'')}</p></div></div>`).join('') || '<p style="color:var(--muted);font-size:14px">لا توجد رؤى متاحة</p>';
   return `
   <div>
     <h2>تقرير زيارة الطبيب</h2>
-    <div class="report-meta mono">تاريخ التقرير: ${d.patient.generated_at || new Date().toLocaleDateString('ar-SA')} · المريض: ${d.patient.name || '—'} · العمر: ${d.patient.age||'—'} · الجنس: ${d.patient.gender||'—'}</div>
+    <div class="report-meta mono">تاريخ التقرير: ${esc(d.patient.generated_at || new Date().toLocaleDateString('ar-SA'))} · المريض: ${esc(d.patient.name || '—')} · العمر: ${esc(d.patient.age||'—')} · الجنس: ${esc(d.patient.gender||'—')}</div>
     <div class="report-section">
       <h3>💊 الأدوية <span>MEDICATIONS</span></h3>
       <table class="report-table">
@@ -2676,22 +2680,31 @@ function buildReportHTML(d) {
     <div class="report-section">
       <h3>📋 التوصيات <span>RECOMMENDATIONS</span></h3>
       <ul style="padding-right:18px;color:var(--ink-2);line-height:2">
-        ${d.recommendations.map(r=>`<li>${r}</li>`).join('')}
+        ${d.recommendations.map(r=>`<li>${esc(typeof r === 'string' ? r : (r?.text_ar || r?.text || JSON.stringify(r)))}</li>`).join('')}
       </ul>
     </div>` : ''}
   </div>`;
+}
+
+function printReport() {
+  window.print();
 }
 
 async function downloadPDF() {
   if (!UID) return;
   try {
     const blob = await apiCall('GET', `/reports/doctor/${UID}/pdf`);
-    if (!(blob instanceof Blob)) { toast('تعذّر تحميل الملف','err'); return; }
+    if (!(blob instanceof Blob) || blob.size === 0) { toast('تعذّر تحميل الملف','err'); return; }
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = `gene-report-${UID.slice(0,8)}.pdf`;
+    a.href = url;
+    a.download = `doctor-report-${UID.slice(0,8)}.pdf`;
+    a.style.display = 'none';
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(url);
+    a.remove();
+    // Revoke after the download starts (immediate revoke can break downloads in some browsers).
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
     toast('جارٍ تحميل التقرير 📥');
   } catch(e) { toast('تعذّر التحميل: '+(e.detail||'خطأ'),'err'); }
 }
