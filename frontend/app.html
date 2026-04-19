@@ -1664,6 +1664,8 @@ h1,h2,h3,h4{font-family:'Cairo',sans-serif;letter-spacing:-.01em}
      ═══════════════════════════════════════════════════════════════ -->
 <div class="toast-wrap" id="toastWrap"></div>
 
+<!-- Client-side PDF from report preview (matches on-screen / print layout) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <!-- FAB follows the page -->
 <script>
 /* ═══════════════════════════════════════════════════════════════════
@@ -2691,22 +2693,55 @@ function printReport() {
 }
 
 async function downloadPDF() {
-  if (!UID) return;
+  syncUserId();
+  if (!UID) { toast('يرجى تسجيل الدخول أولاً', 'warn'); return; }
+  if (CURRENT_PAGE !== 'report') nav('report');
+  const prev = document.getElementById('reportPreview');
+  if (!prev) return;
+
+  let hasReport = prev.querySelector('.report-section');
+  if (!hasReport) {
+    toast('جارٍ تحضير التقرير...', 'ok');
+    await loadReport();
+    hasReport = prev.querySelector('.report-section');
+  }
+  if (!hasReport) {
+    toast('لا يوجد تقرير للتحميل — أضف بيانات كافية ثم أنشئ التقرير', 'warn');
+    return;
+  }
+  if (typeof html2pdf === 'undefined') {
+    toast('تعذّر تحميل مكتبة PDF — حدّث الصفحة أو تحقق من الاتصال', 'err');
+    return;
+  }
+
+  const filename = `doctor-report-${UID.slice(0,8)}.pdf`;
+  const opt = {
+    margin: [10, 10, 10, 10],
+    filename,
+    image: { type: 'jpeg', quality: 0.92 },
+    html2canvas: {
+      scale: 2,
+      useCORS: true,
+      logging: false,
+      letterRendering: true,
+      backgroundColor: '#ffffff',
+      scrollY: 0,
+      scrollX: 0,
+    },
+    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+    pagebreak: { mode: ['css', 'legacy'] },
+  };
+
   try {
-    const blob = await apiCall('GET', `/reports/doctor/${UID}/pdf`);
-    if (!(blob instanceof Blob) || blob.size === 0) { toast('تعذّر تحميل الملف','err'); return; }
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `doctor-report-${UID.slice(0,8)}.pdf`;
-    a.style.display = 'none';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    // Revoke after the download starts (immediate revoke can break downloads in some browsers).
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
-    toast('جارٍ تحميل التقرير 📥');
-  } catch(e) { toast('تعذّر التحميل: '+(e.detail||'خطأ'),'err'); }
+    toast('جارٍ إنشاء ملف PDF...', 'ok');
+    window.scrollTo(0, 0);
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    await html2pdf().set(opt).from(prev).save();
+    toast('تم تحميل التقرير 📥', 'ok');
+  } catch (e) {
+    console.error(e);
+    toast('تعذّر إنشاء PDF — جرّب الطباعة ثم «حفظ كـ PDF»', 'err');
+  }
 }
 
 /* ══════════════════════════════════════════════════════════════════
