@@ -90,7 +90,10 @@ def _sniff_image_content_type(data: bytes) -> str | None:
 
 def _pdf_bytes_to_png_bytes(pdf_bytes: bytes) -> bytes:
     """
-    Rasterize PDF for the vision model: up to N pages stacked vertically.
+    Rasterize PDF for the vision model: pages stacked top-to-bottom in one PNG.
+
+    VLM_PDF_MAX_PAGES: 0 or unset = all pages; any positive N = cap at N pages
+    (useful if the stacked image would exceed MAX_IMAGE_SIZE_MB or provider limits).
     """
     try:
         import fitz  # PyMuPDF
@@ -101,7 +104,7 @@ def _pdf_bytes_to_png_bytes(pdf_bytes: bytes) -> bytes:
 
     from PIL import Image
 
-    max_pages = max(1, _get_env_int("VLM_PDF_MAX_PAGES", 3))
+    max_pages_cfg = _get_env_int("VLM_PDF_MAX_PAGES", 0)
     zoom = max(1.0, _get_env_float("VLM_PDF_RENDER_ZOOM", 2.0))
 
     doc = fitz.open(stream=pdf_bytes, filetype="pdf")
@@ -109,7 +112,10 @@ def _pdf_bytes_to_png_bytes(pdf_bytes: bytes) -> bytes:
         page_count = doc.page_count
         if page_count < 1:
             raise ExtractionRequestError("PDF has no pages.")
-        n = min(page_count, max_pages)
+        if max_pages_cfg <= 0:
+            n = page_count
+        else:
+            n = min(page_count, max_pages_cfg)
         mat = fitz.Matrix(zoom, zoom)
         pil_pages: list[Image.Image] = []
         for i in range(n):
@@ -158,7 +164,8 @@ def normalize_lab_upload_to_image_bytes(
         if len(png) > max_bytes:
             raise ExtractionRequestError(
                 f"Rendered PDF image exceeds max size ({max_mb}MB). "
-                "Try fewer pages (VLM_PDF_MAX_PAGES) or a smaller file."
+                "Raise MAX_IMAGE_SIZE_MB, lower VLM_PDF_RENDER_ZOOM, or set VLM_PDF_MAX_PAGES "
+                "to a positive page cap."
             )
         return png, "image/png", True
 
