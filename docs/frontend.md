@@ -6,12 +6,12 @@ This guide helps a frontend developer start contributing quickly by explaining t
 
 ## Current Frontend Architecture
 
-- The frontend is a single-page app in one file: `frontend/index.html`.
+- The frontend is a single-page app in one file: `frontend/app.html`.
 - It uses plain HTML, CSS, and JavaScript (no React/Vite/Webpack in this repo).
 - The app is RTL-first with Arabic-focused UI copy.
 - The frontend talks to FastAPI at `http://localhost:8000`.
 
-## File Map: `frontend/index.html`
+## File Map: `frontend/app.html`
 
 - **`<style>` block**: design tokens, layout system, reusable component styles.
 - **HTML structure**: auth screen, app shell, navigation sidebar, page containers, modals.
@@ -37,7 +37,7 @@ This guide helps a frontend developer start contributing quickly by explaining t
 
 ## Where To Implement Changes
 
-- **Visual/UI changes**: style and HTML sections in `frontend/index.html`.
+- **Visual/UI changes**: style and HTML sections in `frontend/app.html`.
 - **Data integrations**: API helper calls and per-feature loaders in script section.
 - **New views**: add route entry, topbar mapping, render function, and navigation item.
 - **Error/empty states**: update feature renderers for no-data and failed-request behavior.

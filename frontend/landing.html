@@ -1,0 +1,902 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>جين — خزانة صحتك الذكية</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800;9..40,900&family=Cairo:wght@400;500;600;700;800;900&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ── TOKENS ─────────────────────────────────────────────────────────── */
+:root{
+  --lime:#dbf262; --lime-2:#c8e040; --lime-glow:rgba(219,242,98,.35);
+  --seafoam:#7aa5a7; --seafoam-2:#5e8d90;
+  --sky:#f2faff; --sky-2:#e4f4fc;
+  --skyblue:#86b0ff; --skyblue-2:#6a9cff;
+  --royal:#1b61eb; --royal-2:#1450cc;
+  --ink:#0d1a2d; --ink-2:#2c3e55; --muted:#6b7f96;
+  --surface:#ffffff; --border:rgba(13,26,45,.08);
+  --ok:#10b981; --warn:#f59e0b; --err:#ef4444;
+  --shadow-xs:0 1px 4px rgba(13,26,45,.06);
+  --shadow-sm:0 4px 20px rgba(13,26,45,.08);
+  --shadow-md:0 12px 40px rgba(13,26,45,.12);
+  --shadow-lg:0 30px 80px rgba(13,26,45,.18);
+  --r:20px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  font-family:'Cairo','DM Sans',system-ui,sans-serif;
+  color:var(--ink);background:var(--sky);
+  -webkit-font-smoothing:antialiased;overflow-x:hidden;
+}
+.mono{font-family:'DM Mono',monospace}
+.wrap{max-width:1200px;margin:0 auto;padding:0 32px}
+
+/* ── NAV ─────────────────────────────────────────────────────────────── */
+.nav{
+  position:sticky;top:0;z-index:100;
+  background:rgba(242,250,255,.88);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
+  border-bottom:1px solid var(--border);
+}
+.nav-inner{
+  height:68px;display:flex;align-items:center;gap:24px;
+}
+.logo{display:inline-flex;align-items:center;gap:10px;text-decoration:none}
+.logo-dna{position:relative;width:36px;height:42px}
+.logo-text{display:flex;flex-direction:column;line-height:1}
+.logo-ar{font-family:'Cairo',sans-serif;font-size:22px;font-weight:900;color:var(--ink);letter-spacing:-.02em}
+.logo-en{font-family:'DM Mono',monospace;font-size:9px;color:var(--royal);letter-spacing:3px;margin-top:3px;text-transform:uppercase}
+.nav-links{display:flex;gap:4px;list-style:none;margin:0 auto}
+.nav-links a{
+  text-decoration:none;color:var(--ink-2);font-size:14px;font-weight:600;
+  padding:8px 16px;border-radius:100px;transition:.18s;cursor:pointer;
+}
+.nav-links a:hover{color:var(--royal);background:var(--sky-2)}
+.nav-cta{display:flex;align-items:center;gap:10px}
+.btn{
+  display:inline-flex;align-items:center;gap:8px;border:0;cursor:pointer;
+  font-family:inherit;font-weight:700;padding:11px 22px;border-radius:100px;
+  font-size:14px;transition:.18s;line-height:1;text-decoration:none;
+}
+.btn-lime{background:var(--lime);color:var(--ink);box-shadow:0 4px 20px var(--lime-glow)}
+.btn-lime:hover{background:var(--lime-2);transform:translateY(-1px);box-shadow:0 8px 28px var(--lime-glow)}
+.btn-ghost{background:transparent;border:1.5px solid var(--border);color:var(--ink-2)}
+.btn-ghost:hover{border-color:var(--royal);color:var(--royal)}
+.btn-royal{background:var(--royal);color:#fff;box-shadow:0 4px 20px rgba(27,97,235,.3)}
+.btn-royal:hover{background:var(--royal-2);transform:translateY(-1px)}
+.btn-lg{padding:16px 32px;font-size:16px}
+@media(max-width:768px){.nav-links{display:none}}
+
+/* ── HERO ─────────────────────────────────────────────────────────────── */
+.hero{
+  min-height:92vh;display:flex;align-items:center;position:relative;overflow:hidden;
+  padding:80px 0;
+}
+.hero-bg{
+  position:absolute;inset:0;z-index:0;pointer-events:none;
+}
+.hero-blob{position:absolute;border-radius:50%;filter:blur(100px);opacity:.5}
+.hb1{width:500px;height:500px;background:rgba(219,242,98,.25);top:-100px;right:-100px}
+.hb2{width:400px;height:400px;background:rgba(134,176,255,.2);bottom:-100px;left:-100px}
+.hb3{width:300px;height:300px;background:rgba(122,165,167,.18);top:40%;left:30%}
+.hero-inner{
+  position:relative;z-index:2;display:grid;
+  grid-template-columns:1fr 1fr;gap:60px;align-items:center;
+}
+@media(max-width:960px){.hero-inner{grid-template-columns:1fr;text-align:center}}
+.hero-label{
+  display:inline-flex;align-items:center;gap:8px;
+  background:#fff;border:1px solid var(--border);border-radius:100px;
+  padding:6px 14px;font-size:13px;font-weight:600;color:var(--muted);
+  margin-bottom:24px;box-shadow:var(--shadow-xs);
+}
+.hero-label .dot{width:7px;height:7px;border-radius:50%;background:var(--lime)}
+.hero h1{
+  font-family:'Cairo',sans-serif;font-size:clamp(40px,5.5vw,68px);
+  font-weight:900;line-height:1.12;letter-spacing:-.02em;color:var(--ink);
+  margin-bottom:22px;
+}
+.hero h1 .accent{
+  color:var(--royal);position:relative;display:inline-block;
+}
+.hero h1 .accent::after{
+  content:'';position:absolute;bottom:-4px;left:0;right:0;height:4px;
+  background:var(--lime);border-radius:2px;
+}
+.hero h1 .lime-word{color:transparent;
+  -webkit-text-stroke:2px var(--ink);
+}
+.hero p{
+  font-size:17px;color:var(--muted);line-height:1.75;max-width:480px;
+  margin-bottom:36px;
+}
+@media(max-width:960px){.hero p{margin:0 auto 36px}}
+.hero-btns{display:flex;gap:12px;flex-wrap:wrap}
+@media(max-width:960px){.hero-btns{justify-content:center}}
+.hero-stats{
+  display:flex;gap:32px;margin-top:48px;padding-top:32px;
+  border-top:1px solid var(--border);
+}
+@media(max-width:960px){.hero-stats{justify-content:center}}
+.stat-item .num{
+  font-family:'DM Mono',monospace;font-size:28px;font-weight:500;color:var(--ink);
+}
+.stat-item .lbl{font-size:13px;color:var(--muted);margin-top:2px}
+
+/* ── 3D SHAPES ───────────────────────────────────────────────────────── */
+.scene{position:relative;height:520px}
+@media(max-width:960px){.scene{display:none}}
+.shape-pill{
+  position:absolute;top:10%;right:60%;
+  width:72px;height:160px;border-radius:36px;
+  background:linear-gradient(145deg,#e8f76e 0%,#dbf262 45%,#b0c840 100%);
+  box-shadow:12px 18px 40px rgba(0,0,0,.18),inset -6px -8px 20px rgba(0,0,0,.12),inset 5px 6px 18px rgba(255,255,255,.45);
+  transform:rotate(-25deg);animation:floatPill 4s ease-in-out infinite;
+}
+.shape-sphere{
+  position:absolute;top:50%;left:5%;transform:translateY(-50%);
+  width:110px;height:110px;border-radius:50%;
+  background:radial-gradient(circle at 36% 34%,#b0cfd1 0%,#7aa5a7 52%,#4d8587 100%);
+  box-shadow:18px 22px 50px rgba(0,0,0,.22),inset -7px -9px 22px rgba(0,0,0,.15),inset 7px 8px 22px rgba(255,255,255,.35);
+  animation:floatSphere 5s ease-in-out infinite;
+}
+.shape-ring{
+  position:absolute;bottom:12%;right:10%;
+  width:80px;height:80px;border-radius:50%;
+  border:12px solid var(--skyblue);opacity:.5;
+  animation:floatRing 6s ease-in-out infinite;
+}
+@keyframes floatPill{0%,100%{transform:rotate(-25deg) translateY(0)}50%{transform:rotate(-25deg) translateY(-16px)}}
+@keyframes floatSphere{0%,100%{transform:translateY(-50%)}50%{transform:translateY(calc(-50% - 12px))}}
+@keyframes floatRing{0%,100%{transform:rotate(0deg) scale(1)}50%{transform:rotate(20deg) scale(1.08)}}
+
+/* ── DASHBOARD MOCKUP ────────────────────────────────────────────────── */
+.mockup-wrap{position:relative;z-index:3}
+.mockup{
+  background:#fff;border-radius:24px;box-shadow:var(--shadow-lg);
+  border:1px solid var(--border);overflow:hidden;
+}
+.mockup-bar{
+  background:var(--sky-2);padding:12px 16px;display:flex;align-items:center;gap:8px;
+  border-bottom:1px solid var(--border);
+}
+.mockup-dot{width:10px;height:10px;border-radius:50%}
+.mockup-body{padding:22px}
+.mock-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.mock-greeting{font-size:13px;font-weight:700;color:var(--ink)}
+.mock-date{font-size:10px;color:var(--muted);font-family:'DM Mono',monospace}
+.mock-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.mock-metric{
+  background:var(--sky);border-radius:12px;padding:12px;
+  border:1px solid var(--border);
+}
+.mock-metric .m-lbl{font-size:9px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+.mock-metric .m-val{font-size:20px;font-weight:800;color:var(--ink);margin-top:4px}
+.mock-metric.lime{background:var(--lime);border-color:var(--lime-2)}
+.mock-insight{
+  background:var(--sky);border-radius:12px;padding:12px 14px;margin-bottom:10px;
+  display:flex;align-items:center;gap:10px;border-right:3px solid var(--warn);
+}
+.mock-insight .mi-icon{font-size:16px}
+.mock-insight .mi-text{font-size:11px;color:var(--ink-2);font-weight:600;line-height:1.4}
+.mock-insight-ok{border-right-color:var(--ok)}
+.mock-chat{
+  background:linear-gradient(135deg,var(--royal) 0%,#4a8af8 100%);
+  border-radius:12px;padding:14px;display:flex;align-items:center;gap:10px;cursor:pointer;
+}
+.mock-chat-ic{
+  width:32px;height:32px;border-radius:10px;background:rgba(255,255,255,.2);
+  display:grid;place-items:center;font-size:16px;flex-shrink:0;
+}
+.mock-chat .mc-title{font-size:11px;font-weight:700;color:#fff}
+.mock-chat .mc-sub{font-size:10px;color:rgba(255,255,255,.7);margin-top:1px}
+.badge-float{
+  position:absolute;top:-14px;left:-14px;
+  background:var(--lime);color:var(--ink);
+  font-size:11px;font-weight:800;padding:6px 12px;border-radius:100px;
+  box-shadow:var(--shadow-sm);border:2px solid #fff;
+  font-family:'DM Mono',monospace;letter-spacing:.5px;
+}
+
+/* ── TRUST BAR ───────────────────────────────────────────────────────── */
+.trust{
+  padding:36px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border);
+  background:#fff;
+}
+.trust-inner{display:flex;align-items:center;gap:48px;justify-content:center;flex-wrap:wrap}
+.trust-label{font-size:12px;color:var(--muted);font-weight:600;font-family:'DM Mono',monospace;letter-spacing:2px;text-transform:uppercase;white-space:nowrap}
+.trust-logos{display:flex;gap:40px;align-items:center;flex-wrap:wrap;justify-content:center}
+.trust-logo{
+  font-size:14px;font-weight:700;color:var(--muted);opacity:.6;
+  font-family:'DM Mono',monospace;letter-spacing:1px;
+}
+
+/* ── FEATURES ────────────────────────────────────────────────────────── */
+.section{padding:96px 0}
+.section-label{
+  display:inline-flex;align-items:center;gap:8px;
+  font-family:'DM Mono',monospace;font-size:11px;font-weight:500;
+  color:var(--royal);letter-spacing:3px;text-transform:uppercase;
+  margin-bottom:14px;
+}
+.section-label::before{content:'';width:20px;height:1.5px;background:var(--royal)}
+.section h2{
+  font-family:'Cairo',sans-serif;font-size:clamp(28px,4vw,44px);
+  font-weight:900;line-height:1.2;letter-spacing:-.02em;color:var(--ink);
+  margin-bottom:16px;max-width:640px;
+}
+.section h2 .lime-mark{
+  display:inline-block;background:var(--lime);
+  padding:0 8px;border-radius:6px;transform:rotate(-.5deg);
+}
+.section .lead{font-size:17px;color:var(--muted);line-height:1.7;max-width:540px;margin-bottom:60px}
+.feat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+@media(max-width:900px){.feat-grid{grid-template-columns:1fr}}
+.feat-card{
+  background:#fff;border:1px solid var(--border);border-radius:var(--r);
+  padding:32px;box-shadow:var(--shadow-xs);transition:.2s;position:relative;overflow:hidden;
+}
+.feat-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:3px;
+  background:var(--card-accent,var(--lime));
+}
+.feat-card:hover{box-shadow:var(--shadow-md);transform:translateY(-4px)}
+.feat-card.c-seafoam{--card-accent:var(--seafoam)}
+.feat-card.c-royal{--card-accent:var(--royal)}
+.feat-card.c-lime{--card-accent:var(--lime)}
+.feat-ic{
+  width:56px;height:56px;border-radius:16px;
+  background:var(--icon-bg,rgba(219,242,98,.2));
+  display:grid;place-items:center;font-size:26px;margin-bottom:22px;
+}
+.feat-card.c-seafoam .feat-ic{background:rgba(122,165,167,.15)}
+.feat-card.c-royal .feat-ic{background:rgba(27,97,235,.1)}
+.feat-card h3{font-size:18px;font-weight:800;color:var(--ink);margin-bottom:10px}
+.feat-card p{font-size:14.5px;color:var(--muted);line-height:1.7}
+.feat-tag{
+  display:inline-flex;align-items:center;gap:6px;margin-top:20px;
+  font-size:12px;font-weight:700;color:var(--royal);
+  background:rgba(27,97,235,.08);padding:5px 12px;border-radius:100px;
+}
+
+/* ── HOW IT WORKS ────────────────────────────────────────────────────── */
+.how{background:#fff;padding:96px 0}
+.how-inner{display:grid;grid-template-columns:1fr 1fr;gap:80px;align-items:start}
+@media(max-width:900px){.how-inner{grid-template-columns:1fr}}
+.steps{display:flex;flex-direction:column;gap:0}
+.step{
+  display:flex;gap:20px;position:relative;
+  padding-bottom:32px;
+}
+.step:last-child{padding-bottom:0}
+.step-num-col{display:flex;flex-direction:column;align-items:center;gap:0}
+.step-num{
+  width:42px;height:42px;border-radius:50%;flex-shrink:0;
+  background:var(--lime);color:var(--ink);
+  font-family:'DM Mono',monospace;font-size:14px;font-weight:500;
+  display:grid;place-items:center;box-shadow:0 4px 14px var(--lime-glow);
+  position:relative;z-index:2;
+}
+.step-line{flex:1;width:2px;background:linear-gradient(180deg,var(--lime),rgba(219,242,98,.1));margin-top:4px}
+.step:last-child .step-line{display:none}
+.step-body{padding-top:8px}
+.step-body h4{font-size:16px;font-weight:800;color:var(--ink);margin-bottom:6px}
+.step-body p{font-size:14px;color:var(--muted);line-height:1.65}
+.how-visual{position:relative}
+.how-card{
+  background:var(--sky);border:1px solid var(--border);border-radius:var(--r);
+  padding:28px;box-shadow:var(--shadow-md);
+}
+.how-card-head{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.how-card-ic{
+  width:44px;height:44px;border-radius:12px;background:var(--lime);
+  display:grid;place-items:center;font-size:20px;
+}
+.how-card-title{font-size:15px;font-weight:800;color:var(--ink)}
+.how-card-sub{font-size:12px;color:var(--muted);margin-top:2px}
+.progress-list{display:flex;flex-direction:column;gap:10px}
+.progress-item{
+  display:flex;align-items:center;gap:12px;
+  font-size:13.5px;font-weight:600;color:var(--ink-2);
+}
+.progress-item .pi-check{
+  width:22px;height:22px;border-radius:50%;flex-shrink:0;
+  display:grid;place-items:center;font-size:11px;
+}
+.pi-done{background:var(--lime);color:var(--ink)}
+.pi-doing{background:var(--royal);color:#fff}
+.pi-wait{background:var(--border);color:var(--muted)}
+.how-float{
+  position:absolute;bottom:-20px;left:-20px;
+  background:#fff;border:1px solid var(--border);border-radius:14px;
+  padding:12px 16px;box-shadow:var(--shadow-sm);
+  font-size:12px;font-weight:700;color:var(--ink);
+}
+.how-float span{color:var(--ok)}
+
+/* ── CHAT PREVIEW ────────────────────────────────────────────────────── */
+.chat-preview{padding:96px 0;background:linear-gradient(160deg,var(--sky) 0%,#eaf6ff 100%)}
+.chat-preview-inner{display:grid;grid-template-columns:1fr 1fr;gap:60px;align-items:center}
+@media(max-width:900px){.chat-preview-inner{grid-template-columns:1fr}}
+.chat-mock{
+  background:#fff;border:1px solid var(--border);border-radius:24px;
+  box-shadow:var(--shadow-lg);overflow:hidden;
+}
+.chat-mock-head{
+  padding:16px 20px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:12px;
+  background:linear-gradient(135deg,var(--ink) 0%,var(--ink-2) 100%);
+}
+.chat-ai-av{
+  width:38px;height:38px;border-radius:12px;
+  background:linear-gradient(135deg,var(--lime) 0%,#a8d020 100%);
+  display:grid;place-items:center;font-size:18px;
+}
+.chat-ai-name{font-size:14px;font-weight:800;color:#fff}
+.chat-ai-status{font-size:11px;color:var(--lime);display:flex;align-items:center;gap:5px;margin-top:2px}
+.chat-ai-status::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--lime)}
+.chat-msgs{padding:20px;display:flex;flex-direction:column;gap:12px}
+.chat-bubble{
+  max-width:82%;padding:12px 16px;border-radius:18px;font-size:13.5px;line-height:1.65;
+}
+.chat-bubble.ai{
+  background:var(--sky);border:1px solid var(--border);
+  border-bottom-right-radius:4px;align-self:flex-start;color:var(--ink-2);
+}
+.chat-bubble.user{
+  background:var(--lime);color:var(--ink);
+  border-bottom-left-radius:4px;align-self:flex-end;font-weight:600;
+}
+.chat-bubble.ai b{color:var(--royal);font-weight:700}
+.chat-mock-input{
+  padding:14px 16px;border-top:1px solid var(--border);
+  display:flex;gap:10px;align-items:center;background:var(--sky);
+}
+.chat-mock-input .ci{
+  flex:1;background:#fff;border:1px solid var(--border);border-radius:100px;
+  padding:10px 16px;font-size:13px;color:var(--muted);font-family:inherit;
+}
+.ci-send{
+  width:38px;height:38px;border-radius:50%;background:var(--lime);
+  border:0;cursor:pointer;display:grid;place-items:center;
+  box-shadow:0 4px 12px var(--lime-glow);
+}
+
+/* ── TESTIMONIALS ────────────────────────────────────────────────────── */
+.testi{padding:96px 0}
+.testi-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:56px}
+@media(max-width:900px){.testi-grid{grid-template-columns:1fr}}
+.testi-card{
+  background:#fff;border:1px solid var(--border);border-radius:var(--r);
+  padding:30px;box-shadow:var(--shadow-xs);transition:.2s;
+}
+.testi-card:hover{box-shadow:var(--shadow-md);transform:translateY(-4px)}
+.testi-stars{color:var(--warn);font-size:16px;margin-bottom:16px;letter-spacing:2px}
+.testi-quote{font-size:15px;color:var(--ink-2);line-height:1.75;margin-bottom:22px;font-weight:500}
+.testi-author{display:flex;align-items:center;gap:12px}
+.testi-av{
+  width:44px;height:44px;border-radius:50%;flex-shrink:0;
+  background:linear-gradient(135deg,var(--lime),var(--seafoam));
+  display:grid;place-items:center;color:#fff;font-weight:800;font-size:16px;
+}
+.testi-av.av2{background:linear-gradient(135deg,var(--royal),var(--skyblue))}
+.testi-av.av3{background:linear-gradient(135deg,var(--seafoam),var(--skyblue))}
+.testi-name{font-size:14px;font-weight:800;color:var(--ink)}
+.testi-role{font-size:12px;color:var(--muted)}
+
+/* ── FINAL CTA ───────────────────────────────────────────────────────── */
+.final-cta{
+  padding:96px 0;
+  background:linear-gradient(145deg,var(--ink) 0%,var(--ink-2) 100%);
+  position:relative;overflow:hidden;
+}
+.final-cta::before{
+  content:'';position:absolute;top:-120px;right:-120px;
+  width:500px;height:500px;border-radius:50%;
+  background:rgba(219,242,98,.12);filter:blur(80px);
+}
+.final-cta::after{
+  content:'';position:absolute;bottom:-120px;left:-120px;
+  width:400px;height:400px;border-radius:50%;
+  background:rgba(134,176,255,.1);filter:blur:80px;
+}
+.final-cta-inner{
+  position:relative;z-index:2;text-align:center;
+}
+.final-cta h2{
+  font-family:'Cairo',sans-serif;font-size:clamp(30px,4.5vw,52px);
+  font-weight:900;color:#fff;line-height:1.18;margin-bottom:16px;letter-spacing:-.02em;
+}
+.final-cta h2 .lime{color:var(--lime)}
+.final-cta p{font-size:17px;color:rgba(255,255,255,.65);line-height:1.7;max-width:500px;margin:0 auto 40px}
+.final-cta-btns{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.final-cta .btn-outline-light{
+  background:transparent;border:2px solid rgba(255,255,255,.25);color:#fff;
+  padding:14px 30px;font-size:15px;border-radius:100px;
+  transition:.18s;cursor:pointer;font-family:inherit;font-weight:700;
+  text-decoration:none;display:inline-flex;
+}
+.final-cta .btn-outline-light:hover{border-color:rgba(255,255,255,.55);background:rgba(255,255,255,.05)}
+
+/* ── FOOTER ──────────────────────────────────────────────────────────── */
+.footer{
+  background:var(--ink);padding:60px 0 32px;
+  border-top:1px solid rgba(255,255,255,.06);
+}
+.footer-inner{
+  display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:48px;margin-bottom:48px;
+}
+@media(max-width:900px){.footer-inner{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.footer-inner{grid-template-columns:1fr}}
+.footer-brand{}
+.footer-logo{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.footer-logo-text{font-family:'Cairo',sans-serif;font-size:22px;font-weight:900;color:#fff}
+.footer-desc{font-size:13.5px;color:rgba(255,255,255,.45);line-height:1.7;max-width:260px}
+.footer-col h4{font-size:12px;font-weight:700;color:rgba(255,255,255,.4);text-transform:uppercase;letter-spacing:2px;margin-bottom:16px;font-family:'DM Mono',monospace}
+.footer-col a{display:block;font-size:14px;color:rgba(255,255,255,.6);text-decoration:none;margin-bottom:10px;transition:.15s}
+.footer-col a:hover{color:#fff}
+.footer-bottom{
+  border-top:1px solid rgba(255,255,255,.06);padding-top:24px;
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;
+}
+.footer-copy{font-size:13px;color:rgba(255,255,255,.3);font-family:'DM Mono',monospace}
+.footer-badge{
+  background:var(--lime);color:var(--ink);
+  font-size:11px;font-weight:800;padding:5px 12px;border-radius:100px;
+  font-family:'DM Mono',monospace;
+}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a class="logo" href="landing.html">
+      <svg width="36" height="42" viewBox="0 0 38 44" fill="none">
+        <g stroke="#1b61eb" stroke-width="2.2" stroke-linecap="round" fill="none">
+          <path d="M8 4 C 22 11, 22 18, 8 23 S -6 34, 8 41"/>
+          <path d="M30 4 C 16 11, 16 18, 30 23 S 44 34, 30 41"/>
+        </g>
+        <line x1="10" y1="9" x2="28" y2="9" stroke="#dbf262" stroke-width="2" stroke-linecap="round"/>
+        <line x1="7" y1="14" x2="31" y2="14" stroke="#dbf262" stroke-width="2" stroke-linecap="round"/>
+        <line x1="7" y1="19" x2="31" y2="19" stroke="#dbf262" stroke-width="2" stroke-linecap="round"/>
+        <line x1="7" y1="25" x2="31" y2="25" stroke="#dbf262" stroke-width="2" stroke-linecap="round"/>
+        <line x1="7" y1="30" x2="31" y2="30" stroke="#dbf262" stroke-width="2" stroke-linecap="round"/>
+        <line x1="10" y1="36" x2="28" y2="36" stroke="#dbf262" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <div class="logo-text">
+        <span class="logo-ar">جين</span>
+        <span class="logo-en">HEALTH VAULT</span>
+      </div>
+    </a>
+    <ul class="nav-links">
+      <li><a href="#features">الميزات</a></li>
+      <li><a href="#how">كيف يعمل</a></li>
+      <li><a href="#chat">جين AI</a></li>
+      <li><a href="#testi">آراء المستخدمين</a></li>
+    </ul>
+    <div class="nav-cta">
+      <a class="btn btn-ghost" href="app.html">تسجيل الدخول</a>
+      <a class="btn btn-lime" href="app.html">ابدأ الآن</a>
+    </div>
+  </div>
+</header>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-bg">
+    <div class="hero-blob hb1"></div>
+    <div class="hero-blob hb2"></div>
+    <div class="hero-blob hb3"></div>
+  </div>
+  <div class="wrap">
+    <div class="hero-inner">
+      <div>
+        <div class="hero-label">
+          <span class="dot"></span>
+          <span>خزانة البيانات الصحية الذكية</span>
+        </div>
+        <h1>
+          بياناتك الصحية كلّها،<br/>
+          في <span class="accent">مكان واحد</span>
+        </h1>
+        <p>
+          جين تجمع تحاليلك، أدويتك، وأعراضك في خزانة ذكية — ثم تحوّلها إلى رؤى تساعدك وطبيبك على اتخاذ قرارات أفضل.
+        </p>
+        <div class="hero-btns">
+          <a class="btn btn-lime btn-lg" href="app.html">ابدأ مجاناً</a>
+          <a class="btn btn-ghost btn-lg" href="#how">كيف يعمل؟</a>
+        </div>
+        <div class="hero-stats">
+          <div class="stat-item">
+            <div class="num">4+</div>
+            <div class="lbl">نماذج AI مدمجة</div>
+          </div>
+          <div class="stat-item">
+            <div class="num">100%</div>
+            <div class="lbl">خصوصية البيانات</div>
+          </div>
+          <div class="stat-item">
+            <div class="num">∞</div>
+            <div class="lbl">تحاليل مدعومة</div>
+          </div>
+        </div>
+      </div>
+      <div class="scene">
+        <div class="shape-pill"></div>
+        <div class="shape-sphere"></div>
+        <div class="shape-ring"></div>
+        <div class="mockup-wrap">
+          <div class="badge-float">✦ AI POWERED</div>
+          <div class="mockup">
+            <div class="mockup-bar">
+              <div class="mockup-dot" style="background:#ef4444"></div>
+              <div class="mockup-dot" style="background:#f59e0b"></div>
+              <div class="mockup-dot" style="background:#10b981"></div>
+            </div>
+            <div class="mockup-body">
+              <div class="mock-header">
+                <div class="mock-greeting">مرحباً، محمد 👋</div>
+                <div class="mock-date mono">APR 16 · 2026</div>
+              </div>
+              <div class="mock-metrics">
+                <div class="mock-metric lime">
+                  <div class="m-lbl">الصحة العامة</div>
+                  <div class="m-val">87</div>
+                </div>
+                <div class="mock-metric">
+                  <div class="m-lbl">التحاليل</div>
+                  <div class="m-val">12</div>
+                </div>
+                <div class="mock-metric">
+                  <div class="m-lbl">الأدوية</div>
+                  <div class="m-val">3</div>
+                </div>
+              </div>
+              <div class="mock-insight">
+                <div class="mi-icon">⚠️</div>
+                <div class="mi-text">فيتامين D أقل من الحد الطبيعي — يوصى بمكمل يومي</div>
+              </div>
+              <div class="mock-insight mock-insight-ok">
+                <div class="mi-icon">✅</div>
+                <div class="mi-text">ضغط الدم تحسّن 6% مقارنة بالشهر الماضي</div>
+              </div>
+              <div class="mock-chat">
+                <div class="mock-chat-ic">🤖</div>
+                <div>
+                  <div class="mc-title">اسأل جين AI</div>
+                  <div class="mc-sub">محادثة صحية مخصصة لك</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- TRUST BAR -->
+<div class="trust">
+  <div class="wrap">
+    <div class="trust-inner">
+      <span class="trust-label">موثوق ومحمي</span>
+      <div class="trust-logos">
+        <span class="trust-logo">SUPABASE</span>
+        <span class="trust-logo">ANTHROPIC</span>
+        <span class="trust-logo">OPENAI</span>
+        <span class="trust-logo">SECURE</span>
+        <span class="trust-logo">ENCRYPTED</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- FEATURES -->
+<section class="section" id="features">
+  <div class="wrap">
+    <div class="section-label">الميزات</div>
+    <h2>كل ما تحتاجه لفهم <span class="lime-mark">صحتك</span></h2>
+    <p class="lead">من رفع التحاليل إلى توليد تقرير الطبيب — كل شيء في مكان واحد ذكي</p>
+    <div class="feat-grid">
+      <div class="feat-card c-lime">
+        <div class="feat-ic">🔬</div>
+        <h3>تحاليل ذكية</h3>
+        <p>ارفع صورة تقريرك المختبري — جين تقرأه، تصنّفه، وتبرز أي قيم غير طبيعية في ثوانٍ باستخدام تقنية VLM.</p>
+        <div class="feat-tag">↳ AI Extraction</div>
+      </div>
+      <div class="feat-card c-seafoam">
+        <div class="feat-ic">💊</div>
+        <h3>متابعة الأدوية</h3>
+        <p>سجّل أدويتك وجرعاتك، وتابع الالتزام اليومي. جين تُذكّرك قبل نفاد المخزون بـ 3 أيام.</p>
+        <div class="feat-tag">↳ Smart Reminders</div>
+      </div>
+      <div class="feat-card c-royal">
+        <div class="feat-ic">📄</div>
+        <h3>تقرير الطبيب</h3>
+        <p>اضغط زراً واحداً لإنشاء تقرير PDF شامل يضم تحاليلك وأدويتك ورؤى الذكاء الاصطناعي — جاهز للطبيب.</p>
+        <div class="feat-tag">↳ PDF Generation</div>
+      </div>
+      <div class="feat-card c-seafoam">
+        <div class="feat-ic">🧬</div>
+        <h3>شجرة العائلة الصحية</h3>
+        <p>سجّل التاريخ الصحي العائلي وجين تحسب مؤشر الخطر الوراثي وتنبّهك للفحوصات الوقائية المناسبة.</p>
+        <div class="feat-tag">↳ Heredity Risk</div>
+      </div>
+      <div class="feat-card c-lime">
+        <div class="feat-ic">💬</div>
+        <h3>جين AI — محادثتك الصحية</h3>
+        <p>اسأل جين عن تحاليلك وأعراضك وأدويتك — تجيب بلغة واضحة، مستندةً إلى بياناتك الحقيقية.</p>
+        <div class="feat-tag">↳ RAG Chat</div>
+      </div>
+      <div class="feat-card c-royal">
+        <div class="feat-ic">📅</div>
+        <h3>السجل الزمني الصحي</h3>
+        <p>عرض تسلسلي لكل أحداثك الصحية — تحليل، دواء، عرض، رؤية — مع فلاتر ذكية للمقارنة والتتبع.</p>
+        <div class="feat-tag">↳ Health Timeline</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section class="how" id="how">
+  <div class="wrap">
+    <div class="how-inner">
+      <div>
+        <div class="section-label">الطريقة</div>
+        <h2>رحلتك مع جين في <span class="lime-mark">5 خطوات</span></h2>
+        <p class="lead" style="margin-bottom:44px">بسيطة، سريعة، ومصممة ليبقى كل شيء تحت سيطرتك</p>
+        <div class="steps">
+          <div class="step">
+            <div class="step-num-col">
+              <div class="step-num">01</div>
+              <div class="step-line"></div>
+            </div>
+            <div class="step-body">
+              <h4>أنشئ حسابك</h4>
+              <p>دقيقة واحدة — اسم، إيميل، كلمة مرور، وانتهينا.</p>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-num-col">
+              <div class="step-num">02</div>
+              <div class="step-line"></div>
+            </div>
+            <div class="step-body">
+              <h4>ارفع أول تحليل</h4>
+              <p>صورة من هاتفك كافية — جين تقرأه وتخزّنه بشكل منظم.</p>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-num-col">
+              <div class="step-num">03</div>
+              <div class="step-line"></div>
+            </div>
+            <div class="step-body">
+              <h4>سجّل أدويتك وأعراضك</h4>
+              <p>تتبع يومي سهل يمنحك صورة كاملة عن حالتك الصحية.</p>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-num-col">
+              <div class="step-num">04</div>
+              <div class="step-line"></div>
+            </div>
+            <div class="step-body">
+              <h4>اسأل جين AI</h4>
+              <p>محادثة طبية ذكية تعتمد على بياناتك الحقيقية، لا معلومات عامة.</p>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-num-col">
+              <div class="step-num">05</div>
+              <div class="step-line"></div>
+            </div>
+            <div class="step-body">
+              <h4>شارك تقريرك مع طبيبك</h4>
+              <p>PDF احترافي جاهز في ثوانٍ — وقت أقل في التفسير، ورعاية أفضل.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="how-visual">
+        <div class="how-card">
+          <div class="how-card-head">
+            <div class="how-card-ic">🔬</div>
+            <div>
+              <div class="how-card-title">جاري قراءة تقريرك...</div>
+              <div class="how-card-sub">نموذج VLM يعالج الصورة</div>
+            </div>
+          </div>
+          <div class="progress-list">
+            <div class="progress-item"><div class="pi-check pi-done">✓</div> قراءة الصورة ومسح البيانات الخاصة</div>
+            <div class="progress-item"><div class="pi-check pi-done">✓</div> استخراج القيم المختبرية</div>
+            <div class="progress-item"><div class="pi-check pi-done">✓</div> تصنيف النتائج (طبيعي / غير طبيعي)</div>
+            <div class="progress-item"><div class="pi-check pi-doing">⟳</div> توليد رؤى مخصصة...</div>
+            <div class="progress-item"><div class="pi-check pi-wait">○</div> حفظ التقرير في خزانتك</div>
+          </div>
+        </div>
+        <div class="how-float"><span>✓</span> 12 تقرير محفوظ بأمان</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CHAT PREVIEW -->
+<section class="chat-preview" id="chat">
+  <div class="wrap">
+    <div class="chat-preview-inner">
+      <div>
+        <div class="section-label">جين AI</div>
+        <h2>محادثة صحية تعرف <span class="lime-mark">تاريخك</span></h2>
+        <p class="lead" style="margin-bottom:0">
+          جين لا تجيب بمعلومات عامة — تجيب بناءً على تحاليلك وأدويتك وأعراضك.
+          كل إجابة مستندة، وكل رؤية مبنية على بياناتك الحقيقية.
+        </p>
+        <div style="margin-top:32px;display:flex;flex-direction:column;gap:14px">
+          <div style="display:flex;align-items:center;gap:12px;font-size:14.5px;color:var(--ink-2);font-weight:500">
+            <span style="width:28px;height:28px;border-radius:50%;background:var(--lime);display:grid;place-items:center;font-size:12px;flex-shrink:0">✓</span>
+            تستشهد بتحاليلك وتحدد رقم السجل
+          </div>
+          <div style="display:flex;align-items:center;gap:12px;font-size:14.5px;color:var(--ink-2);font-weight:500">
+            <span style="width:28px;height:28px;border-radius:50%;background:var(--lime);display:grid;place-items:center;font-size:12px;flex-shrink:0">✓</span>
+            لا تشخيصات — نصائح وتوجيهات واضحة
+          </div>
+          <div style="display:flex;align-items:center;gap:12px;font-size:14.5px;color:var(--ink-2);font-weight:500">
+            <span style="width:28px;height:28px;border-radius:50%;background:var(--lime);display:grid;place-items:center;font-size:12px;flex-shrink:0">✓</span>
+            محادثة محفوظة ومستمرة مع السياق الكامل
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="chat-mock">
+          <div class="chat-mock-head">
+            <div class="chat-ai-av">🧬</div>
+            <div>
+              <div class="chat-ai-name">جين</div>
+              <div class="chat-ai-status">متصل · جاهز</div>
+            </div>
+          </div>
+          <div class="chat-msgs">
+            <div class="chat-bubble ai">
+              أهلاً 👋 لاحظت أن <b>فيتامين D</b> في آخر تحليل (12 أبريل) أقل من الطبيعي: <b>22 ng/mL</b>. هل تودّ أن نناقش خطة تعويض مخصصة؟
+            </div>
+            <div class="chat-bubble user">نعم، ماذا تقترح؟</div>
+            <div class="chat-bubble ai">
+              بناءً على نتيجتك وسنّك، أقترح:
+              <br/>• مكمل <b>1000 IU</b> يومياً مع الإفطار
+              <br/>• تعرض للشمس 15 دقيقة قبل 10 صباحاً
+              <br/>• إعادة الفحص بعد 8 أسابيع
+              <br/><br/><small style="color:var(--muted)">مصدر: سجل مختبر الشفاء · 12 أبريل 2026</small>
+            </div>
+          </div>
+          <div class="chat-mock-input">
+            <input class="ci" placeholder="اسأل جين عن صحتك..." readonly/>
+            <button class="ci-send">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round"><path d="M22 2L11 13"/><path d="M22 2L15 22L11 13L2 9z"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- TESTIMONIALS -->
+<section class="testi" id="testi">
+  <div class="wrap">
+    <div class="section-label">آراء المستخدمين</div>
+    <h2>صحة أوضح، <span class="lime-mark">حياة أفضل</span></h2>
+    <div class="testi-grid">
+      <div class="testi-card">
+        <div class="testi-stars">★★★★★</div>
+        <p class="testi-quote">"أول مرة أفهم تحاليلي بشكل كامل. جين فسّرت كل قيمة وأعطتني خطة عملية — وليس مجرد أرقام مخيفة."</p>
+        <div class="testi-author">
+          <div class="testi-av">م</div>
+          <div>
+            <div class="testi-name">محمد العتيبي</div>
+            <div class="testi-role">مهندس · الرياض</div>
+          </div>
+        </div>
+      </div>
+      <div class="testi-card">
+        <div class="testi-stars">★★★★★</div>
+        <p class="testi-quote">"وفّرت على طبيبي وقتاً كبيراً — يذهب مباشرة للتقرير بدل تجميع المعلومات. التقرير احترافي جداً."</p>
+        <div class="testi-author">
+          <div class="testi-av av2">س</div>
+          <div>
+            <div class="testi-name">سارة الدوسري</div>
+            <div class="testi-role">معلمة · الدمام</div>
+          </div>
+        </div>
+      </div>
+      <div class="testi-card">
+        <div class="testi-stars">★★★★★</div>
+        <p class="testi-quote">"شجرة العائلة الصحية غيّرت نظرتي للوقاية — اكتشفت أنني في منطقة خطر وراثي للسكري وأجريت الفحص."</p>
+        <div class="testi-author">
+          <div class="testi-av av3">ع</div>
+          <div>
+            <div class="testi-name">عبدالله القحطاني</div>
+            <div class="testi-role">طالب دكتوراه · جدة</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FINAL CTA -->
+<section class="final-cta">
+  <div class="wrap">
+    <div class="final-cta-inner">
+      <h2>خزانتك الصحية تنتظرك —<br/><span class="lime">ابدأ اليوم مجاناً</span></h2>
+      <p>انضم وارفع أول تحليل في دقيقتين. لا بطاقة ائتمان، لا تعقيد.</p>
+      <div class="final-cta-btns">
+        <a class="btn btn-lime btn-lg" href="app.html">إنشاء حساب مجاني</a>
+        <a class="btn-outline-light" href="app.html">تسجيل الدخول</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer class="footer">
+  <div class="wrap">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <div class="footer-logo">
+          <svg width="30" height="36" viewBox="0 0 38 44" fill="none">
+            <g stroke="#dbf262" stroke-width="2" stroke-linecap="round" fill="none">
+              <path d="M8 4 C 22 11, 22 18, 8 23 S -6 34, 8 41"/>
+              <path d="M30 4 C 16 11, 16 18, 30 23 S 44 34, 30 41"/>
+            </g>
+            <line x1="10" y1="9" x2="28" y2="9" stroke="rgba(219,242,98,.5)" stroke-width="1.5" stroke-linecap="round"/>
+            <line x1="7" y1="19" x2="31" y2="19" stroke="rgba(219,242,98,.5)" stroke-width="1.5" stroke-linecap="round"/>
+            <line x1="7" y1="30" x2="31" y2="30" stroke="rgba(219,242,98,.5)" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+          <span class="footer-logo-text">جين</span>
+        </div>
+        <p class="footer-desc">خزانة صحية ذكية تجمع بياناتك وتحوّلها إلى رؤى تساعدك ويساعد طبيبك.</p>
+      </div>
+      <div class="footer-col">
+        <h4>المنتج</h4>
+        <a href="#features">الميزات</a>
+        <a href="#how">كيف يعمل</a>
+        <a href="#chat">جين AI</a>
+        <a href="app.html">ابدأ الآن</a>
+      </div>
+      <div class="footer-col">
+        <h4>التطبيق</h4>
+        <a href="app.html">تسجيل الدخول</a>
+        <a href="app.html">إنشاء حساب</a>
+        <a href="#">التحاليل</a>
+        <a href="#">الأدوية</a>
+      </div>
+      <div class="footer-col">
+        <h4>التواصل</h4>
+        <a href="#">الدعم</a>
+        <a href="#">سياسة الخصوصية</a>
+        <a href="#">الشروط والأحكام</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span class="footer-copy mono">© 2026 Gene · جين — All rights reserved</span>
+      <span class="footer-badge">HEALTH VAULT</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+  document.querySelectorAll('a[href^="#"]').forEach(a=>{
+    a.addEventListener('click',e=>{
+      const t=document.querySelector(a.getAttribute('href'));
+      if(t){e.preventDefault();t.scrollIntoView({behavior:'smooth',block:'start'})}
+    });
+  });
+</script>
+</body>
+</html>

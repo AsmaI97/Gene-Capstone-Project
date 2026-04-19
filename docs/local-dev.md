@@ -38,7 +38,7 @@ cd frontend
 python -m http.server 5500
 ```
 
-Frontend URL: `http://localhost:5500/index.html`
+Frontend URL: `http://localhost:5500/app.html`
 
 ## Quick Verification
 

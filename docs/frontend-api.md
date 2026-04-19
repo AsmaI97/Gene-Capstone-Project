@@ -7,7 +7,7 @@ This document maps frontend behavior to backend endpoints, including auth expect
 ## Base URL
 
 - Local backend base URL: `http://localhost:8000`
-- Frontend sets this in `frontend/index.html` (`API` constant).
+- Frontend sets this in `frontend/app.html` (`API` constant).
 
 ## Auth Contract
 

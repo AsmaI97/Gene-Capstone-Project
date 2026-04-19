@@ -3,7 +3,7 @@
 This repository contains a health-focused web app with:
 
 - FastAPI backend (`main.py`, `backend/app/*`)
-- Single-file frontend SPA (`frontend/index.html`)
+- Single-file frontend SPA (`frontend/app.html`)
 - AI pipelines for extraction, chat, insights, and doctor report generation
 
 ## Quick Start
@@ -30,10 +30,11 @@ cd frontend
 python -m http.server 5500
 ```
 
-6. Open `http://localhost:5500/index.html`.
+6. Open `http://localhost:5500/app.html`.
 
 ## Documentation Index
 
+- [Full application architecture](docs/application-architecture.md)
 - [Frontend onboarding guide](docs/frontend.md)
 - [Frontend API integration map](docs/frontend-api.md)
 - [Local development and troubleshooting](docs/local-dev.md)
@@ -48,12 +49,12 @@ python -m http.server 5500
 - `backend/app/repositories/` — Supabase data access layer
 - `backend/app/pipeline/` — model orchestration pipelines
 - `backend/app/services/` — model engines and background logic
-- `frontend/index.html` — full frontend (HTML/CSS/JS in one file)
+- `frontend/app.html` — full frontend (HTML/CSS/JS in one file)
 - `docs/` — onboarding and project docs
 
 ## Frontend Developer First Steps
 
 1. Read [docs/frontend.md](docs/frontend.md) for architecture and code map.
 2. Read [docs/frontend-api.md](docs/frontend-api.md) before changing API integration.
-3. Start with UI features in `frontend/index.html` and validate with live backend data.
+3. Start with UI features in `frontend/app.html` and validate with live backend data.
 4. Use [docs/local-dev.md](docs/local-dev.md) when setup or runtime issues happen.
