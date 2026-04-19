@@ -922,9 +922,16 @@ h1,h2,h3,h4{font-family:'Cairo',sans-serif;letter-spacing:-.01em}
 #page-report .report-layout.report-layout--pdf-capture .report-card-actions{
   display:none!important;
 }
+/* Inner column must span full width — shrink-wrap was ~narrow strip in PDF */
+#page-report .report-layout.report-layout--pdf-capture > div:first-child{
+  width:100%!important;
+  max-width:100%!important;
+  min-width:0!important;
+}
 #reportPreview.report-preview--pdf{
   width:100%!important;
   max-width:none!important;
+  min-width:min(760px,100%)!important;
   margin-left:auto!important;
   margin-right:auto!important;
   box-sizing:border-box;
@@ -2775,41 +2782,47 @@ async function downloadPDF() {
   const reportLayout = document.querySelector('#page-report .report-layout');
   prev.classList.add('report-preview--pdf');
   if (reportLayout) reportLayout.classList.add('report-layout--pdf-capture');
+
+  const pad = 32;
+  const targetPx = Math.max(520, Math.min(760, window.innerWidth - pad));
+  const prevStyle = { width: prev.style.width, minWidth: prev.style.minWidth, maxWidth: prev.style.maxWidth };
+  prev.style.boxSizing = 'border-box';
+  prev.style.width = targetPx + 'px';
+  prev.style.minWidth = targetPx + 'px';
+  prev.style.maxWidth = targetPx + 'px';
+
   try {
     if (document.fonts && document.fonts.ready) await document.fonts.ready;
     toast('جارٍ إنشاء PDF بنفس محتوى الطباعة...', 'ok');
     prev.scrollIntoView({ block: 'start', behavior: 'auto' });
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
 
-    const run = (foreignObject) =>
-      html2pdf()
-        .set({
-          ...base,
-          html2canvas: {
-            scale: 2,
-            useCORS: true,
-            logging: false,
-            letterRendering: false,
-            backgroundColor: '#ffffff',
-            scrollY: 0,
-            scrollX: 0,
-            foreignObjectRendering: foreignObject,
-          },
-        })
-        .from(prev)
-        .save();
-
-    try {
-      await run(true);
-    } catch (e1) {
-      console.warn('html2pdf: fallback without foreignObjectRendering', e1);
-      await run(false);
-    }
+    /* foreignObjectRendering:true breaks RTL width (narrow strip + ghost layers) — keep false */
+    await html2pdf()
+      .set({
+        ...base,
+        html2canvas: {
+          scale: 2,
+          useCORS: true,
+          logging: false,
+          letterRendering: false,
+          backgroundColor: '#ffffff',
+          scrollY: 0,
+          scrollX: 0,
+          foreignObjectRendering: false,
+          windowWidth: window.innerWidth,
+        },
+      })
+      .from(prev)
+      .save();
     toast('تم التحميل — نفس عرض التقرير في الطباعة 📥', 'ok');
   } catch (e) {
     console.error(e);
     toast('تعذّر إنشاء PDF — استخدم الطباعة ثم «حفظ كـ PDF»', 'err');
   } finally {
+    prev.style.width = prevStyle.width;
+    prev.style.minWidth = prevStyle.minWidth;
+    prev.style.maxWidth = prevStyle.maxWidth;
     prev.classList.remove('report-preview--pdf');
     if (reportLayout) reportLayout.classList.remove('report-layout--pdf-capture');
   }
