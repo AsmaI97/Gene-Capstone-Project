@@ -104,8 +104,14 @@ def _get_vlm_base_url() -> str:
     # Prefer explicit Friendli URL if set.
     friendli_url = _get_env_str("FRIENDLI_URL", "").strip()
     if friendli_url:
-        # We use the OpenAI-compatible SDK client base URL root.
-        return friendli_url.removesuffix("/chat/completions")
+        # We use the OpenAI-compatible SDK base URL root. For Friendli, ensure
+        # we end at ".../v1" even if the env is set to "/dedicated" or a
+        # chat-completions endpoint.
+        base = friendli_url.strip().strip("\"'")
+        base = base.removesuffix("/chat/completions").rstrip("/")
+        if base.endswith("/dedicated"):
+            base = f"{base}/v1"
+        return base
     # Backward compatibility.
     return _get_env_str("OPENAI_BASE_URL", "https://api.groq.com/openai/v1")
 
