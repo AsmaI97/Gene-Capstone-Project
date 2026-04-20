@@ -101,7 +101,7 @@ def _pdf_bytes_to_png_bytes(pdf_bytes: bytes) -> bytes:
 
     from PIL import Image
 
-    max_pages = max(1, _get_env_int("VLM_PDF_MAX_PAGES", 3))
+    max_pages = max(1, _get_env_int("VLM_PDF_MAX_PAGES", 6))
     zoom = max(1.0, _get_env_float("VLM_PDF_RENDER_ZOOM", 2.0))
 
     doc = fitz.open(stream=pdf_bytes, filetype="pdf")
@@ -185,6 +185,10 @@ def _mask_private_image_regions(
             "Pillow is required for privacy masking. Install with: pip install pillow"
         ) from exc
 
+    enabled = _get_env_str("VLM_ENABLE_PII_MASK", "true").strip().lower()
+    if enabled in {"0", "false", "no", "off"}:
+        return image_bytes, content_type
+
     with Image.open(BytesIO(image_bytes)) as img:
         working = img.convert("RGB")
         width, height = working.size
@@ -208,6 +212,49 @@ def _mask_private_image_regions(
         out = BytesIO()
         working.save(out, format="PNG")
         return out.getvalue(), "image/png"
+
+
+async def _call_vlm_json(
+    *,
+    client: AsyncOpenAI,
+    model: str,
+    temperature: float,
+    max_tokens: int,
+    system_msg: str,
+    user_content: list[dict],
+) -> str:
+    try:
+        response = await client.chat.completions.create(
+            model=model,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            response_format={"type": "json_object"},
+            messages=[
+                {"role": "system", "content": system_msg},
+                {"role": "user", "content": user_content},
+            ],
+        )
+    except openai.BadRequestError as e:
+        raise ExtractionRequestError(
+            f"VLM rejected the request: {getattr(e, 'message', str(e))}"
+        ) from e
+    except openai.APIError as e:
+        raise ExtractionProviderError(
+            f"VLM service error: {getattr(e, 'message', str(e))}"
+        ) from e
+
+    choice = response.choices[0]
+    finish_reason = getattr(choice, "finish_reason", None)
+    if finish_reason == "length":
+        raise ExtractionProviderError(
+            "VLM response was truncated due to token limit. "
+            "Increase VLM_MAX_TOKENS or reduce report length/pages."
+        )
+
+    raw = choice.message.content
+    if raw is None:
+        raise ExtractionResponseParseError("VLM returned an empty response body.")
+    return raw
 
 
 def _sanitize_extracted_patient_data(report: LabReportData) -> LabReportData:
@@ -332,37 +379,55 @@ async def extract_lab_report_from_image(
     max_tokens = _get_env_int("VLM_MAX_TOKENS", 8192)
     temperature = _get_env_float("VLM_TEMPERATURE", 0.1)
 
-    try:
-        _emit_progress(progress_callback, "vlm_inference", "Sent masked report to VLM")
-        response = await client.chat.completions.create(
+    _emit_progress(progress_callback, "vlm_inference", "Sent masked report to VLM")
+    first_pass_raw = await _call_vlm_json(
+        client=client,
+        model=model,
+        temperature=temperature,
+        max_tokens=max_tokens,
+        system_msg=system_msg,
+        user_content=[
+            {"type": "text", "text": user_msg},
+            {"type": "image_url", "image_url": {"url": data_uri}},
+        ],
+    )
+    logger.info("VLM first-pass raw response: %s", first_pass_raw)
+    _emit_progress(progress_callback, "parse_response", "Parsed first-pass VLM JSON")
+    first_pass = parse_vlm_json(first_pass_raw)
+
+    review_enabled = _get_env_str("VLM_ENABLE_REVIEW_PASS", "true").strip().lower()
+    if review_enabled not in {"0", "false", "no", "off"}:
+        _emit_progress(
+            progress_callback,
+            "vlm_review",
+            "Ran a second VLM pass to fix omissions/inaccuracies",
+        )
+        review_user_msg = (
+            "Review the extracted JSON against the same lab report image and correct it.\n"
+            "Return ONLY corrected JSON in the exact same schema.\n"
+            "Rules:\n"
+            "- Do not drop any visible test rows.\n"
+            "- Fix any incorrect values/units/reference ranges/flags.\n"
+            "- Keep null when text is not clearly visible.\n"
+            "- Never invent data.\n\n"
+            f"Current extracted JSON:\n{first_pass.model_dump_json()}"
+        )
+        reviewed_raw = await _call_vlm_json(
+            client=client,
             model=model,
-            temperature=temperature,
+            temperature=0.0,
             max_tokens=max_tokens,
-            response_format={"type": "json_object"},
-            messages=[
-                {"role": "system", "content": system_msg},
-                {
-                    "role": "user",
-                    "content": [
-                        {"type": "text", "text": user_msg},
-                        {"type": "image_url", "image_url": {"url": data_uri}},
-                    ],
-                },
+            system_msg=system_msg,
+            user_content=[
+                {"type": "text", "text": review_user_msg},
+                {"type": "image_url", "image_url": {"url": data_uri}},
             ],
         )
-    except openai.BadRequestError as e:
-        raise ExtractionRequestError(
-            f"VLM rejected the request: {getattr(e, 'message', str(e))}"
-        ) from e
-    except openai.APIError as e:
-        raise ExtractionProviderError(
-            f"VLM service error: {getattr(e, 'message', str(e))}"
-        ) from e
+        logger.info("VLM review-pass raw response: %s", reviewed_raw)
+        parsed = parse_vlm_json(reviewed_raw)
+    else:
+        parsed = first_pass
 
-    raw = response.choices[0].message.content
-    logger.info("VLM raw response: %s", raw)
-    _emit_progress(progress_callback, "parse_response", "Parsed VLM JSON response")
-    parsed = parse_vlm_json(raw)
     _emit_progress(progress_callback, "sanitize_output", "Removed personal identifiers from parsed payload")
     return _sanitize_extracted_patient_data(parsed)
 
