@@ -6,8 +6,9 @@ This document maps frontend behavior to backend endpoints, including auth expect
 
 ## Base URL
 
-- Local backend base URL: `http://localhost:8000`
-- Frontend sets this in `frontend/app.html` (`API` constant).
+- Local backend base URL: `http://localhost:8000` (default in `frontend/api-config.js`)
+- Production: set `window.SEHHATI_API_BASE` in `frontend/api-config.js` to your deployed API (e.g. Railway HTTPS URL)
+- `frontend/app.html` defines `const API` from `window.SEHHATI_API_BASE` after loading `api-config.js`
 
 ## Auth Contract
 

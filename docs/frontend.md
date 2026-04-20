@@ -9,7 +9,7 @@ This guide helps a frontend developer start contributing quickly by explaining t
 - The frontend is a single-page app in one file: `frontend/app.html`.
 - It uses plain HTML, CSS, and JavaScript (no React/Vite/Webpack in this repo).
 - The app is RTL-first with Arabic-focused UI copy.
-- The frontend talks to FastAPI at `http://localhost:8000`.
+- The frontend talks to FastAPI; base URL is `window.SEHHATI_API_BASE` in `frontend/api-config.js` (default `http://localhost:8000`).
 
 ## File Map: `frontend/app.html`
 

@@ -1,0 +1,12 @@
+# Netlify: static frontend from `frontend/` (CLI or dashboard; no Git required).
+# Deploy: netlify deploy --dir=frontend --prod
+# Docs: https://docs.netlify.com/configure-builds/file-based-configuration/
+
+[build]
+  publish = "frontend"
+
+# Optional: SPA-style fallback (this app uses explicit /app.html URLs)
+# [[redirects]]
+#   from = "/*"
+#   to = "/app.html"
+#   status = 200

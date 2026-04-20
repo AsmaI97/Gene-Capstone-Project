@@ -1,0 +1,6 @@
+# Railway config-as-code: deploy from CLI (`railway up`) without GitHub.
+# Docs: https://docs.railway.com/config-as-code
+# Build phase auto-detects Python from requirements.txt; override in dashboard if needed.
+
+[deploy]
+startCommand = "python -m uvicorn main:app --host 0.0.0.0 --port $PORT"

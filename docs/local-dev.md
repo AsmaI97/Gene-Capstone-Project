@@ -62,7 +62,7 @@ Frontend URL: `http://localhost:5500/app.html`
 ### 3) Frontend cannot reach backend
 
 - Confirm backend is running on port `8000`.
-- Confirm frontend `API` constant points to `http://localhost:8000`.
+- Confirm `frontend/api-config.js` sets `window.SEHHATI_API_BASE` to `http://localhost:8000` (or your backend URL).
 
 ### 4) CORS errors in browser console
 

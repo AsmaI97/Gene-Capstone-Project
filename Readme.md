@@ -34,6 +34,7 @@ python -m http.server 5500
 
 ## Documentation Index
 
+- [Deploy without GitHub (Railway + Netlify CLI)](docs/deploy-without-github.md)
 - [Backend recap (post-cleanup)](docs/backend-recap.md)
 - [Full application architecture](docs/application-architecture.md)
 - [Frontend onboarding guide](docs/frontend.md)
@@ -51,6 +52,8 @@ python -m http.server 5500
 - `backend/app/pipeline/` — model orchestration pipelines
 - `backend/app/services/` — model engines and background logic
 - `frontend/app.html` — full frontend (HTML/CSS/JS in one file)
+- `frontend/api-config.js` — backend base URL for local and production static hosting
+- `railway.toml` / `netlify.toml` — optional deploy-without-GitHub config (see `docs/deploy-without-github.md`)
 - `docs/` — onboarding and project docs
 
 ## Frontend Developer First Steps
