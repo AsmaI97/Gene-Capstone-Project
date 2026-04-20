@@ -945,7 +945,9 @@ h1,h2,h3,h4{font-family:'Cairo',sans-serif;letter-spacing:-.01em}
    ═══════════════════════════════════════════════════════════════════ */
 @media print{
   .app-nav,.fab,.toast-wrap,.modal-back,.no-print{display:none!important}
-  .page{display:block!important}
+  .page{display:none!important}
+  #page-report{display:block!important}
+  #page-report .report-card-actions,#page-report .page-head{display:none!important}
   body{background:#fff}
 }
 @media(max-width:768px){
@@ -1628,7 +1630,7 @@ h1,h2,h3,h4{font-family:'Cairo',sans-serif;letter-spacing:-.01em}
         <div style="display:flex;flex-direction:column;gap:10px">
           <button class="btn btn-lime btn-full" onclick="loadReport()">🔄 تحديث التقرير</button>
           <button class="btn btn-royal btn-full" onclick="downloadPDF()">📥 تحميل PDF</button>
-          <button class="btn btn-ghost btn-full" onclick="window.print()">🖨️ طباعة</button>
+          <button class="btn btn-ghost btn-full" onclick="printDoctorReport()">🖨️ طباعة</button>
         </div>
         <div style="margin-top:16px;padding:12px 14px;background:var(--ok-bg);border-radius:var(--r-sm);border:1px solid rgba(16,185,129,.2)">
           <div style="font-size:12.5px;font-weight:700;color:#047857">💡 نصيحة</div>
@@ -2694,6 +2696,11 @@ async function downloadPDF() {
     URL.revokeObjectURL(url);
     toast('جارٍ تحميل التقرير 📥');
   } catch(e) { toast('تعذّر التحميل: '+(e.detail||'خطأ'),'err'); }
+}
+
+function printDoctorReport() {
+  if (CURRENT_PAGE !== 'report') nav('report');
+  setTimeout(() => window.print(), 150);
 }
 
 /* ══════════════════════════════════════════════════════════════════
