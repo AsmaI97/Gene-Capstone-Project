@@ -91,6 +91,34 @@ def _parse_model_candidates(primary_model: str) -> list[str]:
     return out
 
 
+def _get_vlm_api_key() -> str:
+    # New preferred variable name for Friendli-backed VLM.
+    friendli_token = _get_env_str("FRIENDLI_TOKEN", "").strip()
+    if friendli_token:
+        return friendli_token
+    # Backward compatibility.
+    return _get_env_str("OPENAI_API_KEY", "").strip()
+
+
+def _get_vlm_base_url() -> str:
+    # Prefer explicit Friendli URL if set.
+    friendli_url = _get_env_str("FRIENDLI_URL", "").strip()
+    if friendli_url:
+        # We use the OpenAI-compatible SDK client base URL root.
+        return friendli_url.removesuffix("/chat/completions")
+    # Backward compatibility.
+    return _get_env_str("OPENAI_BASE_URL", "https://api.groq.com/openai/v1")
+
+
+def _get_vlm_model() -> str:
+    # New preferred model env var.
+    friendli_model = _get_env_str("FRIENDLI_MODEL_ID", "").strip()
+    if friendli_model:
+        return friendli_model
+    # Backward compatibility.
+    return _get_env_str("VLM_MODEL", "meta-llama/llama-4-scout-17b-16e-instruct")
+
+
 def _is_pdf_payload(data: bytes, content_type: str | None) -> bool:
     ct = (content_type or "").split(";")[0].strip().lower()
     if ct == "application/pdf":
@@ -343,13 +371,13 @@ def get_client() -> AsyncOpenAI:
     if _client is not None:
         return _client
 
-    api_key = _get_env_str("OPENAI_API_KEY", "")
+    api_key = _get_vlm_api_key()
     if not api_key:
-        raise ExtractionConfigError("OPENAI_API_KEY is not configured.")
+        raise ExtractionConfigError(
+            "VLM API token is not configured. Set FRIENDLI_TOKEN (or OPENAI_API_KEY)."
+        )
 
-    base_url = _get_env_str(
-        "OPENAI_BASE_URL", "https://api.groq.com/openai/v1"
-    )
+    base_url = _get_vlm_base_url()
     _client = AsyncOpenAI(api_key=api_key, base_url=base_url)
     return _client
 
@@ -444,7 +472,7 @@ async def extract_lab_report_from_image(
     system_msg = prompt.render_system(extra_instructions=extra_instructions or "")
     user_msg = prompt.render_user(context=context or "")
 
-    model = _get_env_str("VLM_MODEL", "meta-llama/llama-4-scout-17b-16e-instruct")
+    model = _get_vlm_model()
     model_candidates = _parse_model_candidates(model)
     max_tokens = _get_env_int("VLM_MAX_TOKENS", 8192)
     temperature = _get_env_float("VLM_TEMPERATURE", 0.1)

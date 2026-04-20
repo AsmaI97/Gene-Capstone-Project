@@ -22,6 +22,7 @@ from backend.app.services.model1_extraction.parser import (
 
 
 _NUM_RE = re.compile(r"[-+]?(?:\d+\.\d+|\d+|\.\d+)(?:[eE][-+]?\d+)?")
+_ARABIC_NUM_TRANSLATION = str.maketrans("٠١٢٣٤٥٦٧٨٩٫٬", "0123456789.,")
 
 # A "nice enough" set of date formats for typical lab reports.
 _DATE_FORMATS: list[str] = [
@@ -67,7 +68,7 @@ def _parse_numeric_maybe(raw: str | None) -> float | None:
     if raw is None:
         return None
 
-    s = raw.strip()
+    s = raw.translate(_ARABIC_NUM_TRANSLATION).strip()
     if not s:
         return None
 
@@ -91,6 +92,33 @@ def _parse_numeric_maybe(raw: str | None) -> float | None:
         return None
 
 
+def _normalize_unit(raw: str | None) -> str:
+    if raw is None:
+        return ""
+    s = raw.strip()
+    if not s:
+        return ""
+
+    # Normalize common OCR noise and spacing.
+    s = s.replace("µ", "u").replace("μ", "u")
+    s = re.sub(r"\s+", " ", s)
+    s = re.sub(r"\s*/\s*", "/", s)
+    s = re.sub(r"\s*\^\s*", "^", s)
+    s = s.strip(" *;,:|")
+
+    canonical_map = {
+        "mg/dl": "mg/dL",
+        "g/dl": "g/dL",
+        "mmol/l": "mmol/L",
+        "miu/l": "mIU/L",
+        "iu/l": "IU/L",
+        "u/l": "U/L",
+        "ng/ml": "ng/mL",
+        "pg/ml": "pg/mL",
+    }
+    return canonical_map.get(s.lower(), s)
+
+
 def _parse_reference_range_maybe(raw: str | None) -> tuple[float, float] | None:
     """
     Return (low, high) as floats.
@@ -101,7 +129,7 @@ def _parse_reference_range_maybe(raw: str | None) -> tuple[float, float] | None:
     if not raw:
         return None
 
-    s = raw.strip()
+    s = raw.translate(_ARABIC_NUM_TRANSLATION).strip()
     if not s:
         return None
 
@@ -109,31 +137,19 @@ def _parse_reference_range_maybe(raw: str | None) -> tuple[float, float] | None:
     s = s.replace("–", "-").replace("—", "-")
     s = re.sub(r"\s+", " ", s)
 
-    # Handle "a-b"
-    m = re.search(
-        r"([-+]?(?:\d+\.\d+|\d+|\.\d+)(?:[eE][-+]?\d+)?)\s*-\s*"
-        r"([-+]?(?:\d+\.\d+|\d+|\.\d+)(?:[eE][-+]?\d+)?)",
-        s,
-    )
-    if m:
-        try:
-            return float(m.group(1)), float(m.group(2))
-        except ValueError:
-            return None
-
-    # Handle "< x" or "<= x" as (-sentinel, x]
-    m = re.search(r"^(<=|<)\s*([-+]?(?:\d+\.\d+|\d+|\.\d+)(?:[eE][-+]?\d+)?)", s)
+    # Handle "< x" or "<= x" anywhere in the text as (-sentinel, x].
+    m = re.search(r"(<=|<)\s*([-+]?(?:\d+\.\d+|\d+|\.\d+)(?:[eE][-+]?\d+)?)", s)
     if m:
         high = float(m.group(2))
         return -1e308, high
 
-    # Handle "> x" or ">= x" as [x, +sentinel)
-    m = re.search(r"^(>=|>)\s*([-+]?(?:\d+\.\d+|\d+|\.\d+)(?:[eE][-+]?\d+)?)", s)
+    # Handle "> x" or ">= x" anywhere in the text as [x, +sentinel).
+    m = re.search(r"(>=|>)\s*([-+]?(?:\d+\.\d+|\d+|\.\d+)(?:[eE][-+]?\d+)?)", s)
     if m:
         low = float(m.group(2))
         return low, 1e308
 
-    # Some reports include text like "Normal: 12-16". Best effort: find the first range.
+    # Handle explicit "a-b" ranges.
     m = re.search(
         r"([-+]?(?:\d+\.\d+|\d+|\.\d+)(?:[eE][-+]?\d+)?)\s*-\s*"
         r"([-+]?(?:\d+\.\d+|\d+|\.\d+)(?:[eE][-+]?\d+)?)",
@@ -222,7 +238,7 @@ def convert_lab_report_data_to_lab_records(
             # We can only store numeric values in the backend right now, because
             # the downstream pipeline does numeric time-series math.
             value = _parse_numeric_maybe(t.value)
-            unit = (t.unit or "").strip()
+            unit = _normalize_unit(t.unit)
             ref_range = _parse_reference_range_maybe(t.reference_range)
             if value is None or not unit or ref_range is None:
                 continue

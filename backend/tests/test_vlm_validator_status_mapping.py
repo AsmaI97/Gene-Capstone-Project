@@ -7,7 +7,14 @@ from backend.app.services.model1_extraction.validator import (
 )
 
 
-def _build_report(*, value: str, reference_range: str, flag: str | None) -> LabReportData:
+def _build_report(
+    *,
+    value: str,
+    reference_range: str,
+    flag: str | None,
+    test_name: str = "Glucose",
+    unit: str = "mg/dL",
+) -> LabReportData:
     payload = {
         "patient": {
             "name": None,
@@ -29,9 +36,9 @@ def _build_report(*, value: str, reference_range: str, flag: str | None) -> LabR
                 "panel_name": "Chemistry",
                 "tests": [
                     {
-                        "test_name": "Glucose",
+                        "test_name": test_name,
                         "value": value,
-                        "unit": "mg/dL",
+                        "unit": unit,
                         "reference_range": reference_range,
                         "flag": flag,
                     }
@@ -73,6 +80,27 @@ class TestVlmValidatorStatusMapping(unittest.TestCase):
         result = self._single_result(report)
         self.assertEqual(result.status, LabStatus.normal)
         self.assertFalse(result.is_critical)
+
+    def test_ldl_textual_reference_prefers_embedded_inequality(self):
+        report = _build_report(
+            test_name="LDL",
+            value="95",
+            reference_range="Optimal: <100; Borderline: 100-129; High: >=130",
+            flag="high",
+        )
+        result = self._single_result(report)
+        self.assertEqual(result.status, LabStatus.normal)
+        self.assertFalse(result.is_critical)
+
+    def test_unit_is_normalized_from_noisy_format(self):
+        report = _build_report(
+            value="95",
+            reference_range="70-100",
+            flag="normal",
+            unit=" mg / dL * ",
+        )
+        result = self._single_result(report)
+        self.assertEqual(result.unit, "mg/dL")
 
 
 if __name__ == "__main__":
