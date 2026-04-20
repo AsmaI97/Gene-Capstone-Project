@@ -3,41 +3,100 @@ chat_pipeline.py
 ================
 Model 2 — Chat Pipeline Orchestrator
 
-يجمع كل خطوات Model 2 بالترتيب:
-1. build_context()         ← context_builder (data_repo + assembler)
-2. retrieve()              ← retriever (RAG)
-3. ask()                   ← llm_engine (Claude)
-4. save_chat_message()     ← يحفظ في Supabase
+Selective RAG: classify query → route → retrieve only for patient-specific questions.
 """
 
 from __future__ import annotations
 
+import os
 import uuid
 from datetime import datetime, timezone
 
-from app.repositories.data_repo                  import get_supabase
-from app.services.model2_rag.context_builder     import build_context
-from app.services.model2_rag.retriever           import retrieve, index_all_records
-from app.services.model2_rag.llm_engine          import ask
-from app.domain.schemas                          import LLMResponse
+from app.repositories.data_repo import get_supabase
+from app.services.model2_rag.context_builder import build_context
+from app.services.model2_rag.retriever import retrieve, index_all_records
+from app.services.model2_rag.llm_engine import ask
+from app.domain.schemas import LLMResponse
+from app.services.health_chat.classifier import ChatRoute, classify_query
+from app.services.health_chat.messages import (
+    pick_emergency_message,
+    pick_non_health_refusal,
+    pick_insufficient_records_message,
+)
+from app.services.health_chat.routing_log import log_routing_decision
+from app.services.health_chat.response_format import (
+    ensure_general_health_voice,
+    ensure_emergency_language,
+)
 
 
-# ═══════════════════════════════════════════════════════════
-# الدالة الرئيسية
-# ═══════════════════════════════════════════════════════════
+def _rag_min_similarity() -> float:
+    try:
+        return float(os.environ.get("RAG_MIN_SIMILARITY", "0") or "0")
+    except ValueError:
+        return 0.0
+
+
+def _filter_retrieved(retrieved: list[dict], min_sim: float) -> list[dict]:
+    if min_sim <= 0:
+        return retrieved
+    out: list[dict] = []
+    for r in retrieved:
+        sim = r.get("similarity")
+        if sim is None:
+            out.append(r)
+        elif float(sim) >= min_sim:
+            out.append(r)
+    return out
+
+
+def _base_payload(
+    *,
+    response_text: str,
+    cited_record_ids: list,
+    findings: list,
+    is_valid: bool = True,
+    rejection_reason: str | None = None,
+    session_id: str,
+    message_id: str,
+    route: str,
+    retrieval_used: bool,
+    classifier_source: str,
+    response_type: str,
+) -> dict:
+    out = {
+        "response_text": response_text,
+        "cited_record_ids": cited_record_ids,
+        "findings": findings,
+        "is_valid": is_valid,
+        "rejection_reason": rejection_reason,
+        "session_id": session_id,
+        "message_id": message_id,
+        "route": route,
+        "retrieval_used": retrieval_used,
+        "classifier_source": classifier_source,
+        "response_type": response_type,
+    }
+    if os.environ.get("CHAT_ROUTE_DEBUG", "").strip() in ("1", "true", "yes"):
+        out["debug"] = {"route": route, "classifier_source": classifier_source}
+    return out
+
 
 def run_chat_pipeline(
-    user_id:    str,
-    question:   str,
+    user_id: str,
+    question: str,
     session_id: str | None = None,
 ) -> dict:
-    """
-    يشغّل الـ pipeline كاملاً ويرجع الإجابة.
-    """
-
-    # ── خطوة 1: جلب البيانات + تجميع الـ timeline ────────
+    q = (question or "").strip()
     context = build_context(user_id)
     if not context:
+        log_routing_decision(
+            user_query=q,
+            route="user_not_found",
+            retrieval_used=False,
+            response_type="error",
+            classifier_source="n/a",
+        )
         return {
             "error": "user_not_found",
             "response_text": "لم يتم العثور على بياناتك.",
@@ -45,68 +104,211 @@ def run_chat_pipeline(
             "findings": [],
         }
 
-    if len(context.lab_records) == 0 and len(context.medications) == 0:
-        return {
-            "error": "insufficient_data",
-            "response_text": "تحتاج المحادثة إلى تحليل واحد أو دواء واحد على الأقل.",
-            "cited_record_ids": [],
-            "findings": [],
-        }
+    classification = classify_query(q)
+    route = classification.route
+    src = classification.source
 
-    # ── خطوة 2: RAG — البحث في السجلات ───────────────────
-    retrieved = retrieve(context, question, top_k=6)
-
-    # ── خطوة 3: Claude يجيب ──────────────────────────────
-    response: LLMResponse = ask(context, retrieved, question)
-
-    # ── خطوة 4: حفظ المحادثة ─────────────────────────────
     if not session_id:
         session_id = str(uuid.uuid4())
 
-    _save_message(user_id, session_id, "user", question, [])
+    has_records = bool(context.lab_records or context.medications)
+    retrieval_used = False
+    response_type = "pending"
 
-    msg_id = _save_message(
-        user_id, session_id,
-        "assistant",
-        response.response_text,
-        response.cited_record_ids,
+    # ── Emergency: fixed escalation only ─────────────────────
+    if route == ChatRoute.emergency_or_high_risk:
+        text = ensure_emergency_language(pick_emergency_message(q))
+        response_type = "emergency_escalation"
+        log_routing_decision(
+            user_query=q,
+            route=route.value,
+            retrieval_used=False,
+            response_type=response_type,
+            classifier_source=src,
+        )
+        _save_message(user_id, session_id, "user", q, [])
+        msg_id = _save_message(user_id, session_id, "assistant", text, [])
+        return _base_payload(
+            response_text=text,
+            cited_record_ids=[],
+            findings=[],
+            session_id=session_id,
+            message_id=msg_id,
+            route=route.value,
+            retrieval_used=False,
+            classifier_source=src,
+            response_type=response_type,
+        )
+
+    # ── Non-health: refusal only ──────────────────────────────
+    if route == ChatRoute.non_health:
+        text = pick_non_health_refusal(q)
+        response_type = "non_health_refusal"
+        log_routing_decision(
+            user_query=q,
+            route=route.value,
+            retrieval_used=False,
+            response_type=response_type,
+            classifier_source=src,
+        )
+        _save_message(user_id, session_id, "user", q, [])
+        msg_id = _save_message(user_id, session_id, "assistant", text, [])
+        return _base_payload(
+            response_text=text,
+            cited_record_ids=[],
+            findings=[],
+            session_id=session_id,
+            message_id=msg_id,
+            route=route.value,
+            retrieval_used=False,
+            classifier_source=src,
+            response_type=response_type,
+        )
+
+    # ── General health: LLM without personal context / RAG ──
+    if route == ChatRoute.general_health:
+        response_type = "general_health"
+        log_routing_decision(
+            user_query=q,
+            route=route.value,
+            retrieval_used=False,
+            response_type=response_type,
+            classifier_source=src,
+        )
+        _save_message(user_id, session_id, "user", q, [])
+        llm_resp: LLMResponse = ask(
+            context,
+            [],
+            q,
+            answer_mode="general_health",
+        )
+        llm_resp = ensure_general_health_voice(llm_resp)
+        msg_id = _save_message(
+            user_id,
+            session_id,
+            "assistant",
+            llm_resp.response_text,
+            llm_resp.cited_record_ids,
+        )
+        return _base_payload(
+            response_text=llm_resp.response_text,
+            cited_record_ids=llm_resp.cited_record_ids,
+            findings=[f.model_dump() for f in llm_resp.findings],
+            is_valid=llm_resp.is_valid,
+            rejection_reason=llm_resp.rejection_reason,
+            session_id=session_id,
+            message_id=msg_id,
+            route=route.value,
+            retrieval_used=False,
+            classifier_source=src,
+            response_type=response_type,
+        )
+
+    # ── Patient-specific: RAG when records exist ──────────────
+    if route == ChatRoute.patient_specific_health:
+        if not has_records:
+            text = pick_insufficient_records_message(q)
+            response_type = "insufficient_records_for_patient"
+            log_routing_decision(
+                user_query=q,
+                route=route.value,
+                retrieval_used=False,
+                response_type=response_type,
+                classifier_source=src,
+            )
+            _save_message(user_id, session_id, "user", q, [])
+            msg_id = _save_message(user_id, session_id, "assistant", text, [])
+            return _base_payload(
+                response_text=text,
+                cited_record_ids=[],
+                findings=[],
+                session_id=session_id,
+                message_id=msg_id,
+                route=route.value,
+                retrieval_used=False,
+                classifier_source=src,
+                response_type=response_type,
+            )
+
+        retrieved = retrieve(context, q, top_k=6)
+        retrieved = _filter_retrieved(retrieved, _rag_min_similarity())
+        retrieval_used = True
+        response_type = "patient_rag"
+        log_routing_decision(
+            user_query=q,
+            route=route.value,
+            retrieval_used=True,
+            response_type=response_type,
+            classifier_source=src,
+            extra={"retrieved_count": len(retrieved)},
+        )
+        _save_message(user_id, session_id, "user", q, [])
+        llm_resp = ask(
+            context,
+            retrieved,
+            q,
+            answer_mode="patient_specific_health",
+        )
+        msg_id = _save_message(
+            user_id,
+            session_id,
+            "assistant",
+            llm_resp.response_text,
+            llm_resp.cited_record_ids,
+        )
+        return _base_payload(
+            response_text=llm_resp.response_text,
+            cited_record_ids=llm_resp.cited_record_ids,
+            findings=[f.model_dump() for f in llm_resp.findings],
+            is_valid=llm_resp.is_valid,
+            rejection_reason=llm_resp.rejection_reason,
+            session_id=session_id,
+            message_id=msg_id,
+            route=route.value,
+            retrieval_used=retrieval_used,
+            classifier_source=src,
+            response_type=response_type,
+        )
+
+    # Unreachable
+    text = pick_non_health_refusal(q)
+    _save_message(user_id, session_id, "user", q, [])
+    msg_id = _save_message(user_id, session_id, "assistant", text, [])
+    return _base_payload(
+        response_text=text,
+        cited_record_ids=[],
+        findings=[],
+        session_id=session_id,
+        message_id=msg_id,
+        route=ChatRoute.non_health.value,
+        retrieval_used=False,
+        classifier_source="fallback",
+        response_type="non_health_refusal",
     )
 
-    return {
-        "response_text":    response.response_text,
-        "cited_record_ids": response.cited_record_ids,
-        "findings":         [f.model_dump() for f in response.findings],
-        "is_valid":         response.is_valid,
-        "rejection_reason": response.rejection_reason,
-        "session_id":       session_id,
-        "message_id":       msg_id,
-    }
-
-
-# ═══════════════════════════════════════════════════════════
-# حفظ رسالة في chat_messages
-# ═══════════════════════════════════════════════════════════
 
 def _save_message(
-    user_id:          str,
-    session_id:       str,
-    role:             str,
-    text:             str,
+    user_id: str,
+    session_id: str,
+    role: str,
+    text: str,
     cited_record_ids: list,
 ) -> str:
     try:
-        sb     = get_supabase()
+        sb = get_supabase()
         msg_id = str(uuid.uuid4())
 
-        sb.table("chat_messages").insert({
-            "id":               msg_id,
-            "user_id":          user_id,
-            "session_id":       session_id,
-            "role":             role,
-            "text":             text,
-            "cited_record_ids": cited_record_ids,
-            "created_at":       datetime.now(timezone.utc).isoformat(),
-        }).execute()
+        sb.table("chat_messages").insert(
+            {
+                "id": msg_id,
+                "user_id": user_id,
+                "session_id": session_id,
+                "role": role,
+                "text": text,
+                "cited_record_ids": cited_record_ids,
+                "created_at": datetime.now(timezone.utc).isoformat(),
+            }
+        ).execute()
 
         return msg_id
 
@@ -115,15 +317,8 @@ def _save_message(
         return ""
 
 
-# ═══════════════════════════════════════════════════════════
-# Index Records
-# ═══════════════════════════════════════════════════════════
-
 def run_index_pipeline(user_id: str) -> dict:
-    """
-    يبني embeddings لكل سجلات المستخدم.
-    يُستدعى عند إضافة بيانات جديدة.
-    """
+    """Build embeddings for all user records (unchanged)."""
     context = build_context(user_id)
     if not context:
         return {"error": "user not found"}

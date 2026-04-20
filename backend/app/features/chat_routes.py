@@ -44,8 +44,6 @@ def chat(
     if "error" in result:
         if result["error"] == "user_not_found":
             raise HTTPException(status_code=404, detail=result["response_text"])
-        if result["error"] == "insufficient_data":
-            raise HTTPException(status_code=400, detail=result["response_text"])
     return result
 
 

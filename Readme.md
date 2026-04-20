@@ -34,6 +34,7 @@ python -m http.server 5500
 
 ## Documentation Index
 
+- [Health chat routing (selective RAG)](docs/health-chat-routing.md)
 - [Backend recap (post-cleanup)](docs/backend-recap.md)
 - [Full application architecture](docs/application-architecture.md)
 - [Frontend onboarding guide](docs/frontend.md)
