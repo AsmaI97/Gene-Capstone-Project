@@ -61,11 +61,7 @@ def _chat_client() -> OpenAI:
     key = os.environ.get("OPENAI_API_KEY")
     if not key:
         raise RuntimeError("OPENAI_API_KEY is not set")
-    base = (
-        os.environ.get("OPENAI_CHAT_BASE_URL")
-        or os.environ.get("OPENAI_BASE_URL")
-        or "https://api.openai.com/v1"
-    )
+    base = os.environ.get("OPENAI_CHAT_BASE_URL") or "https://api.openai.com/v1"
     return OpenAI(api_key=key, base_url=base)
 
 

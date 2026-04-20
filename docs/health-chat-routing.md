@@ -12,7 +12,8 @@ The chat pipeline classifies each user message before calling retrieval:
 See `.env.example`:
 
 - `OPENAI_API_KEY` — required for embeddings, router, and chat completions.
-- `OPENAI_CHAT_BASE_URL` — chat + router base URL (default `https://api.openai.com/v1`). Can match `OPENAI_BASE_URL` if your provider uses one host for both.
+- `OPENAI_CHAT_BASE_URL` — chat + router base URL (default `https://api.openai.com/v1`). **Not** the same as `OPENAI_BASE_URL` when the latter points at Groq (or another host) for the VLM: chat always uses this setting or the OpenAI default, never the VLM base URL.
+- `OPENAI_EMBED_BASE_URL` — optional; defaults to `https://api.openai.com/v1` for `text-embedding-3-small` (RAG indexing and retrieval).
 - `OPENAI_CHAT_MODEL` — default `gpt-4o`.
 - `CHAT_ROUTER_MODEL` — default `gpt-4o-mini` (JSON route classification when rules do not decide).
 - `RAG_MIN_SIMILARITY` — minimum cosine similarity to keep a retrieved chunk (records without a score are kept).

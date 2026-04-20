@@ -1691,17 +1691,25 @@ function parseJwtSub(token) {
 }
 function syncUserId() {
   let u = (localStorage.getItem('user_id') || '').trim();
+  const tok = (ACCESS_TOKEN || localStorage.getItem('access_token') || '').trim();
   if (!u) {
-    u = parseJwtSub(ACCESS_TOKEN);
+    u = parseJwtSub(tok);
     if (u) localStorage.setItem('user_id', u);
   }
   UID = u;
   return u;
 }
 
+/** Keep in-memory tokens aligned with localStorage (avoids POST without Authorization after partial state). */
+function syncAuthFromStorage() {
+  ACCESS_TOKEN = localStorage.getItem('access_token') || '';
+  REFRESH_TOKEN = localStorage.getItem('refresh_token') || '';
+}
+
 /* ── API HELPER ──────────────────────────────────────────────────── */
 /** Multipart upload: rebuild FormData on 401 retry (stream can only be read once). */
 async function apiCallMultipart(method, path, buildForm) {
+  syncAuthFromStorage();
   const runOnce = async (token) => {
     const opts = { method, headers: {} };
     if (token) opts.headers['Authorization'] = `Bearer ${token}`;
@@ -1710,7 +1718,8 @@ async function apiCallMultipart(method, path, buildForm) {
   };
   let res = await runOnce(ACCESS_TOKEN).catch(() => null);
   if (!res) return null;
-  if (res.status === 401 && REFRESH_TOKEN) {
+  /* HTTPBearer uses 403 "Not authenticated" when the header is missing; only 401 triggered refresh before. */
+  if ((res.status === 401 || res.status === 403) && REFRESH_TOKEN) {
     const r = await fetch(API + '/auth/refresh', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ refresh_token: REFRESH_TOKEN })
@@ -1737,6 +1746,7 @@ async function apiCallMultipart(method, path, buildForm) {
 }
 
 async function apiCall(method, path, body, isForm) {
+  syncAuthFromStorage();
   const opts = { method, headers: {} };
   if (ACCESS_TOKEN) opts.headers['Authorization'] = `Bearer ${ACCESS_TOKEN}`;
   /* Multipart: pass FormData as 3rd arg, e.g. apiCall('POST', path, fd).
@@ -1750,7 +1760,7 @@ async function apiCall(method, path, body, isForm) {
   }
   let res = await fetch(API + path, opts).catch(() => null);
   if (!res) return null;
-  if (res.status === 401 && REFRESH_TOKEN) {
+  if ((res.status === 401 || res.status === 403) && REFRESH_TOKEN) {
     const r = await fetch(API + '/auth/refresh', {
       method: 'POST', headers: {'Content-Type':'application/json'},
       body: JSON.stringify({refresh_token: REFRESH_TOKEN})
@@ -2198,7 +2208,8 @@ function buildRecordCard(r) {
       </div>
       <div style="display:flex;align-items:center;gap:10px">
         ${abnCount > 0 ? `<span class="pill pill-warn">⚠ ${abnCount} غير طبيعية</span>` : `<span class="pill pill-ok">✓ طبيعي</span>`}
-        <span style="color:var(--faint);font-size:14px">▾</span>
+        <button type="button" class="btn btn-sm btn-danger" title="حذف التقرير" onclick="event.stopPropagation(); deleteLabRecord('${r.id}')">حذف</button>
+        <span class="rec-chevron" style="color:var(--faint);font-size:14px">▾</span>
       </div>
     </div>
     <div class="rec-body">
@@ -2210,7 +2221,23 @@ function buildRecordCard(r) {
 function toggleRec(head) {
   const body = head.nextElementSibling;
   body.classList.toggle('open');
-  head.querySelector('span:last-child').textContent = body.classList.contains('open') ? '▴' : '▾';
+  const chev = head.querySelector('.rec-chevron');
+  if (chev) chev.textContent = body.classList.contains('open') ? '▴' : '▾';
+}
+
+async function deleteLabRecord(id) {
+  if (!confirm('حذف هذا التقرير المختبري نهائياً؟')) return;
+  syncAuthFromStorage();
+  syncUserId();
+  if (!ACCESS_TOKEN || !UID) {
+    toast('انتهت الجلسة — أعد تسجيل الدخول', 'err');
+    return;
+  }
+  try {
+    await apiCall('DELETE', `/records/${UID}/${id}`);
+    toast('تم حذف التقرير');
+    await loadRecords();
+  } catch (e) { toast('تعذّر الحذف', 'err'); }
 }
 
 function setupRecordFilters(recs) {
@@ -2229,7 +2256,12 @@ function setupRecordFilters(recs) {
 async function handleFileUpload(input) {
   const file = input.files && input.files[0];
   if (!file) return;
+  syncAuthFromStorage();
   syncUserId();
+  if (!ACCESS_TOKEN) {
+    toast('انتهت الجلسة أو لا يوجد رمز دخول — أعد تسجيل الدخول', 'err');
+    return;
+  }
   if (!UID) {
     toast('لم يُعثر على معرّف المستخدم — أعد تسجيل الدخول', 'err');
     return;
@@ -2800,6 +2832,7 @@ if (uz && fu) {
    INIT — validates token against /auth/me before trusting localStorage
    ══════════════════════════════════════════════════════════════════ */
 async function init() {
+  syncAuthFromStorage();
   const today = new Date();
   const tl = document.getElementById('dashTimeLabel');
   if (tl) {

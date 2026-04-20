@@ -12,7 +12,7 @@ from typing import Any, Optional
 
 from pydantic import BaseModel, Field
 
-from backend.app.services.model1_extraction.exceptions import ExtractionResponseParseError
+from app.services.model1_extraction.exceptions import ExtractionResponseParseError
 
 
 class ResultFlag(str, Enum):
@@ -68,6 +68,59 @@ class LabReportData(BaseModel):
     metadata: ReportMetadata = Field(description="Report metadata")
     panels: list[TestPanel] = Field(description="All test panels extracted from the report")
     notes: str | None = Field(None, description="Additional comments or footnotes on the report")
+
+
+def merge_lab_report_data_pages(reports: list[LabReportData]) -> LabReportData:
+    """
+    Combine per-page VLM outputs (same PDF) into one LabReportData.
+
+    Panels with the same panel_name have their tests concatenated in page order.
+    Patient/metadata fields use the first non-empty value seen across pages.
+    """
+    if not reports:
+        raise ValueError("merge_lab_report_data_pages: empty report list")
+    if len(reports) == 1:
+        return reports[0].model_copy(deep=True)
+
+    merged = reports[0].model_copy(deep=True)
+    panel_tests: dict[str, list[TestResult]] = {}
+    panel_order: list[str] = []
+
+    def _ensure_panel(name: str) -> None:
+        if name not in panel_tests:
+            panel_tests[name] = []
+            panel_order.append(name)
+
+    for p in merged.panels:
+        _ensure_panel(p.panel_name)
+        panel_tests[p.panel_name].extend(p.tests)
+
+    for rep in reports[1:]:
+        for field_name in PatientInfo.model_fields:
+            if getattr(merged.patient, field_name) is None:
+                v = getattr(rep.patient, field_name)
+                if v is not None:
+                    setattr(merged.patient, field_name, v)
+        for field_name in ReportMetadata.model_fields:
+            if getattr(merged.metadata, field_name) is None:
+                v = getattr(rep.metadata, field_name)
+                if v is not None:
+                    setattr(merged.metadata, field_name, v)
+        for p in rep.panels:
+            _ensure_panel(p.panel_name)
+            panel_tests[p.panel_name].extend(p.tests)
+
+    merged.panels = [
+        TestPanel(panel_name=name, tests=panel_tests[name]) for name in panel_order
+    ]
+
+    collected_notes: list[str] = []
+    for r in reports:
+        if r.notes and str(r.notes).strip():
+            collected_notes.append(str(r.notes).strip())
+    merged.notes = "\n".join(collected_notes) if collected_notes else None
+
+    return merged
 
 
 def parse_vlm_json(raw: str | dict[str, Any]) -> LabReportData:

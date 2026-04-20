@@ -12,16 +12,23 @@ from datetime import date, datetime
 from typing import Iterable
 from uuid import uuid4
 
-from backend.app.domain.models import LabStatus
-from backend.app.domain.schemas import LabRecord, LabResult
-from backend.app.services.model1_extraction.exceptions import ExtractionValidationError
-from backend.app.services.model1_extraction.parser import (
+from app.domain.models import LabStatus
+from app.domain.schemas import LabRecord, LabResult
+from app.services.model1_extraction.exceptions import ExtractionValidationError
+from app.services.model1_extraction.parser import (
     LabReportData,
     ResultFlag,
 )
 
-
 _NUM_RE = re.compile(r"[-+]?(?:\d+\.\d+|\d+|\.\d+)(?:[eE][-+]?\d+)?")
+
+# Arabic-Indic and Eastern Arabic-Indic digits → ASCII (common on Gulf lab PDFs).
+_AR_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
+
+
+def _normalize_digits(s: str) -> str:
+    return s.translate(_AR_DIGITS)
+
 
 # A "nice enough" set of date formats for typical lab reports.
 _DATE_FORMATS: list[str] = [
@@ -31,18 +38,22 @@ _DATE_FORMATS: list[str] = [
     "%m/%d/%Y",
     "%d-%m-%Y",
     "%m-%d-%Y",
+    "%d.%m.%Y",
+    "%Y.%m.%d",
     "%d %b %Y",
     "%d %B %Y",
     "%b %d %Y",
     "%B %d %Y",
 ]
 
+_ISO_DATE_RE = re.compile(r"(\d{4})[-/](\d{1,2})[-/](\d{1,2})")
+
 
 def _parse_date_maybe(raw: str | None) -> date | None:
     if not raw:
         return None
 
-    s = raw.strip()
+    s = _normalize_digits(raw.strip())
     if not s:
         return None
 
@@ -60,14 +71,23 @@ def _parse_date_maybe(raw: str | None) -> date | None:
     try:
         return date.fromisoformat(s)
     except ValueError:
-        return None
+        pass
+
+    m = _ISO_DATE_RE.search(s)
+    if m:
+        try:
+            y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
+            return date(y, mo, d)
+        except ValueError:
+            return None
+    return None
 
 
 def _parse_numeric_maybe(raw: str | None) -> float | None:
     if raw is None:
         return None
 
-    s = raw.strip()
+    s = _normalize_digits(raw.strip())
     if not s:
         return None
 
@@ -101,11 +121,26 @@ def _parse_reference_range_maybe(raw: str | None) -> tuple[float, float] | None:
     if not raw:
         return None
 
-    s = raw.strip()
+    s = _normalize_digits(raw.strip())
+    for ch in ("\xa0", "\u2007", "\u202f"):
+        s = s.replace(ch, " ")
     if not s:
         return None
 
-    # Normalize dashes and whitespace.
+    # Normalize dashes (en/em/minus and Arabic math tah) and whitespace.
+    for ch in (
+        "\u2010",
+        "\u2011",
+        "\u2012",
+        "\u2013",
+        "\u2014",
+        "\u2212",
+        "\u00ad",
+        "\ufe58",
+        "\ufe63",
+        "\uff0d",
+    ):
+        s = s.replace(ch, "-")
     s = s.replace("–", "-").replace("—", "-")
     s = re.sub(r"\s+", " ", s)
 
@@ -117,7 +152,8 @@ def _parse_reference_range_maybe(raw: str | None) -> tuple[float, float] | None:
     )
     if m:
         try:
-            return float(m.group(1)), float(m.group(2))
+            lo, hi = float(m.group(1)), float(m.group(2))
+            return min(lo, hi), max(lo, hi)
         except ValueError:
             return None
 
@@ -141,11 +177,90 @@ def _parse_reference_range_maybe(raw: str | None) -> tuple[float, float] | None:
     )
     if m:
         try:
-            return float(m.group(1)), float(m.group(2))
+            lo, hi = float(m.group(1)), float(m.group(2))
+            return min(lo, hi), max(lo, hi)
         except ValueError:
             return None
 
     return None
+
+
+def _reconcile_status_with_numeric_bounds(
+    value: float,
+    ref_low: float,
+    ref_high: float,
+    status: LabStatus,
+    is_critical: bool,
+) -> tuple[LabStatus, bool]:
+    """
+    Align stored status with the numeric value vs reference bounds when the VLM
+    flag disagrees (e.g. marks 'high' with no H/↑ on the report, or omits flags).
+    """
+    if not math.isfinite(ref_low) or not math.isfinite(ref_high):
+        return status, is_critical
+
+    below = value < ref_low
+    above = value > ref_high
+    inside = (not below) and (not above)
+
+    if inside:
+        if status in (LabStatus.abnormal_low, LabStatus.abnormal_high):
+            return LabStatus.normal, False
+        if is_critical:
+            return LabStatus.normal, False
+        return status, is_critical
+
+    if status == LabStatus.normal:
+        if below:
+            return LabStatus.abnormal_low, False
+        if above:
+            return LabStatus.abnormal_high, False
+
+    if status == LabStatus.abnormal_low and above:
+        return LabStatus.abnormal_high, is_critical
+    if status == LabStatus.abnormal_high and below:
+        return LabStatus.abnormal_low, is_critical
+
+    return status, is_critical
+
+
+# Above this magnitude, bounds come from open-ended inequality parsing (sentinels).
+_RANGE_SENTINEL_MAG = 1e200
+
+
+def _looks_like_two_sided_clinical_range(ref_low: float, ref_high: float) -> bool:
+    """
+    True for ordinary lab intervals like 50–200, 0.5–5.0.
+
+    Open-ended refs use huge sentinels (±1e308); those must keep flag-assisted logic.
+    """
+    if not (math.isfinite(ref_low) and math.isfinite(ref_high)):
+        return False
+    if abs(ref_low) >= _RANGE_SENTINEL_MAG or abs(ref_high) >= _RANGE_SENTINEL_MAG:
+        return False
+    if ref_low >= ref_high:
+        return False
+    return True
+
+
+def _status_from_two_sided_numeric_range(
+    value: float,
+    lo: float,
+    hi: float,
+    flag: ResultFlag | None,
+) -> tuple[LabStatus, bool]:
+    """
+    Authoritative status from value vs bounds only (ignores VLM high/low/normal flags).
+
+    Critical flags are preserved only when the value is outside the interval on that side.
+    """
+    if lo <= value <= hi:
+        return LabStatus.normal, False
+    if value < lo:
+        cr = flag == ResultFlag.critical_low
+        return LabStatus.abnormal_low, cr
+    cr = flag == ResultFlag.critical_high
+    return LabStatus.abnormal_high, cr
 
 
 def _parse_deviation_pct_maybe(
@@ -180,33 +295,37 @@ def _status_and_critical_from_flag(
     if flag is None:
         # If we don't know the flag, infer using the numeric range.
         if value < ref_low:
-            return LabStatus.abnormal_low, False
-        if value > ref_high:
-            return LabStatus.abnormal_high, False
-        return LabStatus.normal, False
+            st, cr = LabStatus.abnormal_low, False
+        elif value > ref_high:
+            st, cr = LabStatus.abnormal_high, False
+        else:
+            st, cr = LabStatus.normal, False
+        return _reconcile_status_with_numeric_bounds(
+            value, ref_low, ref_high, st, cr
+        )
 
     if flag == ResultFlag.normal:
-        return LabStatus.normal, False
-    if flag == ResultFlag.high:
-        return LabStatus.abnormal_high, False
-    if flag == ResultFlag.low:
-        return LabStatus.abnormal_low, False
-    if flag == ResultFlag.critical_high:
-        return LabStatus.abnormal_high, True
-    if flag == ResultFlag.critical_low:
-        return LabStatus.abnormal_low, True
-
-    if flag == ResultFlag.abnormal:
+        st, cr = LabStatus.normal, False
+    elif flag == ResultFlag.high:
+        st, cr = LabStatus.abnormal_high, False
+    elif flag == ResultFlag.low:
+        st, cr = LabStatus.abnormal_low, False
+    elif flag == ResultFlag.critical_high:
+        st, cr = LabStatus.abnormal_high, True
+    elif flag == ResultFlag.critical_low:
+        st, cr = LabStatus.abnormal_low, True
+    elif flag == ResultFlag.abnormal:
         # "abnormal" is directionless in VLM output; use numeric bounds to infer direction.
         if value < ref_low:
-            return LabStatus.abnormal_low, False
-        if value > ref_high:
-            return LabStatus.abnormal_high, False
-        # If it still doesn't fit, treat as normal (could be a qualitative mismatch we can't represent).
-        return LabStatus.normal, False
+            st, cr = LabStatus.abnormal_low, False
+        elif value > ref_high:
+            st, cr = LabStatus.abnormal_high, False
+        else:
+            st, cr = LabStatus.normal, False
+    else:
+        raise ExtractionValidationError(f"Unhandled ResultFlag: {flag}")
 
-    # Should never happen, but keep it explicit.
-    raise ExtractionValidationError(f"Unhandled ResultFlag: {flag}")
+    return _reconcile_status_with_numeric_bounds(value, ref_low, ref_high, st, cr)
 
 
 def convert_lab_report_data_to_lab_records(
@@ -217,16 +336,20 @@ def convert_lab_report_data_to_lab_records(
 
     Assumption (per your instruction): `panel = record type`, so we store each
     VLM `panel_name` into `LabRecord.test_type`.
+
+    Report date must come from VLM ``metadata.report_date`` or ``collection_date`` (parseable).
+    There is no silent default to "today".
     """
     lab_name = (lab_report.metadata.lab_name or "Unknown").strip()
 
-    # Prefer report_date; fallback to collection_date.
     test_date = _parse_date_maybe(lab_report.metadata.report_date) or _parse_date_maybe(
         lab_report.metadata.collection_date
     )
     if test_date is None:
         raise ExtractionValidationError(
-            "Cannot parse report date from metadata.report_date/collection_date"
+            "تعذّر قراءة تاريخ التقرير أو السحب من الصورة. قد تكون المنطقة مموّهة أو غير واضحة؛ "
+            "جرّب مسحاً أعلى دقة أو تحقق من إعدادات الخصوصية للرأس. "
+            "(Cannot parse report/collection date from extracted metadata; ensure the date is visible in the scan — header masking keeps the center band clear for dates.)"
         )
 
     records: list[LabRecord] = []
@@ -245,12 +368,21 @@ def convert_lab_report_data_to_lab_records(
                 continue
 
             ref_low, ref_high = ref_range
-            status, is_critical = _status_and_critical_from_flag(
-                flag=t.flag,
-                value=value,
-                ref_low=ref_low,
-                ref_high=ref_high,
-            )
+            # Defensive: canonical low <= high (some PDFs / VLM order flips bounds).
+            if ref_low > ref_high:
+                ref_low, ref_high = ref_high, ref_low
+            if _looks_like_two_sided_clinical_range(ref_low, ref_high):
+                # Numeric range wins: VLM often marks "high" from layout/Arabic text while value is in-range.
+                status, is_critical = _status_from_two_sided_numeric_range(
+                    value, ref_low, ref_high, t.flag
+                )
+            else:
+                status, is_critical = _status_and_critical_from_flag(
+                    flag=t.flag,
+                    value=value,
+                    ref_low=ref_low,
+                    ref_high=ref_high,
+                )
 
             deviation_pct = _parse_deviation_pct_maybe(
                 value=value,

@@ -8,6 +8,7 @@ Selective RAG: classify query → route → retrieve only for patient-specific q
 
 from __future__ import annotations
 
+import logging
 import os
 import uuid
 from datetime import datetime, timezone
@@ -28,6 +29,8 @@ from app.services.health_chat.response_format import (
     ensure_general_health_voice,
     ensure_emergency_language,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def _rag_min_similarity() -> float:
@@ -176,13 +179,23 @@ def run_chat_pipeline(
             classifier_source=src,
         )
         _save_message(user_id, session_id, "user", q, [])
-        llm_resp: LLMResponse = ask(
-            context,
-            [],
-            q,
-            answer_mode="general_health",
-        )
-        llm_resp = ensure_general_health_voice(llm_resp)
+        try:
+            llm_resp: LLMResponse = ask(
+                context,
+                [],
+                q,
+                answer_mode="general_health",
+            )
+            llm_resp = ensure_general_health_voice(llm_resp)
+        except Exception as exc:
+            logger.exception("general_health ask failed: %s", exc)
+            llm_resp = LLMResponse(
+                response_text="عذراً، حدث خطأ أثناء توليد الإجابة. حاول لاحقاً.",
+                cited_record_ids=[],
+                findings=[],
+                is_valid=False,
+                rejection_reason=str(exc),
+            )
         msg_id = _save_message(
             user_id,
             session_id,
@@ -243,12 +256,22 @@ def run_chat_pipeline(
             extra={"retrieved_count": len(retrieved)},
         )
         _save_message(user_id, session_id, "user", q, [])
-        llm_resp = ask(
-            context,
-            retrieved,
-            q,
-            answer_mode="patient_specific_health",
-        )
+        try:
+            llm_resp = ask(
+                context,
+                retrieved,
+                q,
+                answer_mode="patient_specific_health",
+            )
+        except Exception as exc:
+            logger.exception("patient_specific_health ask failed: %s", exc)
+            llm_resp = LLMResponse(
+                response_text="عذراً، حدث خطأ أثناء توليد الإجابة. حاول لاحقاً.",
+                cited_record_ids=[],
+                findings=[],
+                is_valid=False,
+                rejection_reason=str(exc),
+            )
         msg_id = _save_message(
             user_id,
             session_id,

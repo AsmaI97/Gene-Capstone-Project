@@ -12,15 +12,27 @@ Model 2 — RAG Retrieval
 import os
 import uuid
 from datetime import datetime, timezone
+from typing import Optional
 
 from openai import OpenAI
 from app.domain.schemas import PatientContext
 from app.repositories.data_repo import get_supabase
 
-# ── OpenAI Client ─────────────────────────────────────────
-client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
+# ── OpenAI Client (lazy; embeddings use OpenAI-compatible host, not VLM Groq URL) ──
+_embed_client: Optional[OpenAI] = None
 EMBED_MODEL = "text-embedding-3-small"
-EMBED_DIM   = 1536
+EMBED_DIM = 1536
+
+
+def _embedding_client() -> OpenAI:
+    global _embed_client
+    if _embed_client is None:
+        key = os.environ.get("OPENAI_API_KEY")
+        if not key:
+            raise RuntimeError("OPENAI_API_KEY is not set")
+        base = os.environ.get("OPENAI_EMBED_BASE_URL") or "https://api.openai.com/v1"
+        _embed_client = OpenAI(api_key=key, base_url=base)
+    return _embed_client
 
 
 # ═══════════════════════════════════════════════════════════
@@ -32,7 +44,7 @@ def embed_text(text: str) -> list[float]:
     يحول نص لـ vector بـ 1536 رقم.
     يُستخدم لتحويل السجلات والأسئلة.
     """
-    response = client.embeddings.create(
+    response = _embedding_client().embeddings.create(
         model=EMBED_MODEL,
         input=text,
     )

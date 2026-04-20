@@ -26,14 +26,14 @@ AnswerMode = Literal["general_health", "patient_specific_health"]
 
 
 def _client() -> OpenAI:
+    """
+    Chat completions must not reuse OPENAI_BASE_URL (often Groq for VLM).
+    Use OPENAI_CHAT_BASE_URL or the public OpenAI API host only.
+    """
     key = os.environ.get("OPENAI_API_KEY")
     if not key:
         raise RuntimeError("OPENAI_API_KEY is not set")
-    base = (
-        os.environ.get("OPENAI_CHAT_BASE_URL")
-        or os.environ.get("OPENAI_BASE_URL")
-        or "https://api.openai.com/v1"
-    )
+    base = os.environ.get("OPENAI_CHAT_BASE_URL") or "https://api.openai.com/v1"
     return OpenAI(api_key=key, base_url=base)
 
 
@@ -65,8 +65,21 @@ def ask(
         else _build_user_prompt(context, retrieved, question)
     )
     require_citations = answer_mode == "patient_specific_health"
-    client = _client()
-    model = _chat_model()
+    try:
+        client = _client()
+        model = _chat_model()
+    except Exception as e:
+        print(f"LLM client init failed: {e}")
+        return LLMResponse(
+            response_text=(
+                "عذراً، خدمة الدردشة غير مهيأة (تحقق من OPENAI_API_KEY وOPENAI_CHAT_BASE_URL)."
+            ),
+            cited_record_ids=[],
+            findings=[],
+            is_valid=False,
+            retry_count=0,
+            rejection_reason=str(e),
+        )
 
     for attempt in range(max_retries):
         try:

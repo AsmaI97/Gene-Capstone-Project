@@ -15,6 +15,7 @@ get_previous_insights()   ← جدول insights
 from __future__ import annotations
 
 import os
+import re
 from datetime import date, datetime
 from dotenv import load_dotenv
 from supabase import create_client, Client
@@ -29,6 +30,36 @@ from backend.app.domain.schemas import (
 )
 
 load_dotenv()
+
+
+def _parse_iso_datetime_from_db(value: str) -> datetime:
+    """
+    Postgres/Supabase often returns fractional seconds with 1–5 digits (e.g. .85334).
+    Python's datetime.fromisoformat() rejects some of these; normalize to 6-digit μs.
+    """
+    s = (value or "").strip()
+    if not s:
+        raise ValueError("empty datetime string")
+    if s.endswith("Z"):
+        s = s[:-1] + "+00:00"
+    m = re.match(
+        r"^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(\.\d+)?([+-]\d{2}:\d{2})?$",
+        s,
+    )
+    if not m:
+        return datetime.fromisoformat(s)
+    base, frac, tz = m.group(1), m.group(2), m.group(3) or ""
+    if frac:
+        digits = frac[1:]
+        if len(digits) < 6:
+            digits = digits + "0" * (6 - len(digits))
+        elif len(digits) > 6:
+            digits = digits[:6]
+        s = f"{base}.{digits}{tz}"
+    else:
+        s = f"{base}{tz}"
+    return datetime.fromisoformat(s)
+
 
 # ── Supabase client ──────────────────────────────────────────
 def get_supabase() -> Client:
@@ -193,7 +224,7 @@ def get_previous_insights(user_id: str) -> list[PreviousInsight]:
                 id=d["id"],
                 type=finding_type,
                 summary_ar=d["summary_ar"],
-                created_at=datetime.fromisoformat(d["created_at"]),
+                created_at=_parse_iso_datetime_from_db(d["created_at"]),
                 record_ids=d.get("evidence_record_ids") or [],
             )
         )

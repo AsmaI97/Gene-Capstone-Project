@@ -59,10 +59,12 @@ system: |
   4. reference_range: The normal range as printed on the report
      Examples: "12.0-16.0", "4.5-11.0", "< 200", "70 - 100", "0.27 - 4.20"
      Set to null if not shown
-  5. flag: Determine from the value and reference range:
-     - "normal" — value is within the printed reference range
-     - "high" — value is above the reference range (often marked H, ↑, or highlighted)
-     - "low" — value is below the reference range (often marked L, ↓, or highlighted)
+  5. flag: Determine ONLY from what the report actually shows:
+     - "normal" — value is within the printed reference range AND the report does not mark it abnormal
+     - "high" — ONLY if the value is above the printed reference range OR the report explicitly flags high (H, ↑, High, مرتفع بجانب النتيجة، إلخ)
+     - "low" — ONLY if the value is below the printed reference range OR the report explicitly flags low (L, ↓, إلخ)
+     - Do NOT use "high" or "low" because the value is in the upper/lower portion of a wide normal range if it is still inside the printed min–max.
+     - Do NOT invent H/L flags; if the report only shows value + reference interval with no arrow/H/L, use "normal" when inside that interval (or null if unsure).
      - "critical_high" — critically high (marked !!, CRIT, **, or similar)
      - "critical_low" — critically low
      - "abnormal" — for qualitative results that are abnormal

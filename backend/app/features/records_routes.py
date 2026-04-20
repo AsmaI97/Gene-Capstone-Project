@@ -6,11 +6,12 @@ Used by: frontend records pages and upload/extract workflows.
 
 from __future__ import annotations
 
+import logging
 from typing import Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
-from app.api.auth_dependencies import get_current_user_id, require_same_user
+from app.api.auth_dependencies import get_current_user_id, require_same_user, row_belongs_to_user
 from app.features.common import trigger_insights_refresh
 from app.repositories.data_repo import get_supabase
 from app.services.model1_extraction.exceptions import (
@@ -22,6 +23,7 @@ from app.services.model1_extraction.exceptions import (
 )
 from app.services.model1_extraction.vlm_engine import extract_convert_store_lab_report
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
@@ -52,6 +54,21 @@ def get_record_detail(
     if not res.data:
         raise HTTPException(status_code=404, detail="التحليل غير موجود")
     return res.data
+
+
+@router.delete("/records/{user_id}/{record_id}")
+def delete_lab_record(
+    user_id: str,
+    record_id: str,
+    current_user_id: str = Depends(get_current_user_id),
+):
+    require_same_user(user_id, current_user_id)
+    if not row_belongs_to_user("lab_records", record_id, user_id):
+        raise HTTPException(status_code=404, detail="التحليل غير موجود")
+    sb = get_supabase()
+    sb.table("lab_records").delete().eq("id", record_id).eq("user_id", user_id).execute()
+    refresh = trigger_insights_refresh(user_id, source="lab_record_delete")
+    return {"message": "تم حذف التقرير", "insights_refreshed": refresh}
 
 
 @router.post("/records/{user_id}/extract")
@@ -98,6 +115,7 @@ async def extract_record_from_image(
     except ExtractionRequestError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except ExtractionValidationError as exc:
+        logger.warning("POST /records/.../extract validation failed: %s", exc)
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except ExtractionResponseParseError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
@@ -107,6 +125,11 @@ async def extract_record_from_image(
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
     if not records:
+        logger.warning(
+            "POST /records/.../extract: zero rows saved after VLM (user_id=%s). "
+            "Usually missing numeric value, unit, or unparsed reference range per test.",
+            user_id,
+        )
         raise HTTPException(
             status_code=422,
             detail=(
