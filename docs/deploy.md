@@ -1,4 +1,4 @@
-# Deploy without GitHub (Railway + Netlify)
+# Deploy (Railway + Netlify)
 
 Use this flow when you cannot connect GitHub to Railway or Netlify. You deploy from your laptop with the Railway CLI and Netlify CLI (or Netlify manual upload).
 
