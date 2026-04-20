@@ -10,6 +10,7 @@ import base64
 import json
 import logging
 import os
+from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
 from typing import Callable, Optional
@@ -37,6 +38,18 @@ logger = logging.getLogger(__name__)
 _client: AsyncOpenAI | None = None
 
 
+class _RetryableOverflowError(Exception):
+    """Raised when VLM request/response exceeds token or context limits."""
+
+
+@dataclass(frozen=True)
+class _ExtractionAttemptProfile:
+    name: str
+    prompt_template: str
+    pdf_max_pages: int | None = None
+    pdf_render_zoom: float | None = None
+
+
 def _get_env_str(key: str, default: str = "") -> str:
     return os.environ.get(key, default)
 
@@ -55,6 +68,18 @@ def _get_env_float(key: str, default: float) -> float:
         return float(raw)
     except ValueError:
         return default
+
+
+def _get_bounded_env_int(key: str, default: int, min_value: int, max_value: int) -> int:
+    value = _get_env_int(key, default)
+    return max(min_value, min(max_value, value))
+
+
+def _get_bounded_env_float(
+    key: str, default: float, min_value: float, max_value: float
+) -> float:
+    value = _get_env_float(key, default)
+    return max(min_value, min(max_value, value))
 
 
 def _emit_progress(
@@ -146,7 +171,12 @@ def _sniff_image_content_type(data: bytes) -> str | None:
     return None
 
 
-def _pdf_bytes_to_png_bytes(pdf_bytes: bytes) -> bytes:
+def _pdf_bytes_to_png_bytes(
+    pdf_bytes: bytes,
+    *,
+    max_pages_override: int | None = None,
+    zoom_override: float | None = None,
+) -> bytes:
     """
     Rasterize PDF for the vision model: up to N pages stacked vertically.
     """
@@ -159,8 +189,16 @@ def _pdf_bytes_to_png_bytes(pdf_bytes: bytes) -> bytes:
 
     from PIL import Image
 
-    max_pages = max(1, _get_env_int("VLM_PDF_MAX_PAGES", 6))
-    zoom = max(1.0, _get_env_float("VLM_PDF_RENDER_ZOOM", 2.0))
+    max_pages = (
+        max(1, max_pages_override)
+        if max_pages_override is not None
+        else max(1, _get_env_int("VLM_PDF_MAX_PAGES", 6))
+    )
+    zoom = (
+        max(1.0, zoom_override)
+        if zoom_override is not None
+        else max(1.0, _get_env_float("VLM_PDF_RENDER_ZOOM", 2.0))
+    )
 
     doc = fitz.open(stream=pdf_bytes, filetype="pdf")
     try:
@@ -197,6 +235,9 @@ def _pdf_bytes_to_png_bytes(pdf_bytes: bytes) -> bytes:
 def normalize_lab_upload_to_image_bytes(
     data: bytes,
     content_type: str | None,
+    *,
+    pdf_max_pages_override: int | None = None,
+    pdf_render_zoom_override: float | None = None,
 ) -> tuple[bytes, str, bool]:
     """
     PDFs and bare octet-stream uploads are converted or sniffed so downstream
@@ -212,7 +253,11 @@ def normalize_lab_upload_to_image_bytes(
     ct = (content_type or "").split(";")[0].strip().lower()
 
     if _is_pdf_payload(data, ct):
-        png = _pdf_bytes_to_png_bytes(data)
+        png = _pdf_bytes_to_png_bytes(
+            data,
+            max_pages_override=pdf_max_pages_override,
+            zoom_override=pdf_render_zoom_override,
+        )
         if len(png) > max_bytes:
             raise ExtractionRequestError(
                 f"Rendered PDF image exceeds max size ({max_mb}MB). "
@@ -296,8 +341,20 @@ async def _call_vlm_json(
         # Let caller handle provider "model not found" fallbacks.
         raise
     except openai.BadRequestError as e:
+        raw_message = getattr(e, "message", str(e))
+        msg = str(raw_message).lower()
+        if (
+            "maximum context length" in msg
+            or "context_length_exceeded" in msg
+            or "too many tokens" in msg
+            or "max token" in msg
+            or "prompt is too long" in msg
+        ):
+            raise _RetryableOverflowError(
+                "VLM request exceeded model context/token limits."
+            ) from e
         raise ExtractionRequestError(
-            f"VLM rejected the request: {getattr(e, 'message', str(e))}"
+            f"VLM rejected the request: {raw_message}"
         ) from e
     except openai.APIError as e:
         raise ExtractionProviderError(
@@ -307,9 +364,8 @@ async def _call_vlm_json(
     choice = response.choices[0]
     finish_reason = getattr(choice, "finish_reason", None)
     if finish_reason == "length":
-        raise ExtractionProviderError(
-            "VLM response was truncated due to token limit. "
-            "Increase VLM_MAX_TOKENS or reduce report length/pages."
+        raise _RetryableOverflowError(
+            "VLM response was truncated due to token limit."
         )
 
     raw = choice.message.content
@@ -438,6 +494,26 @@ def validate_image_bytes(image_bytes: bytes, content_type: str | None) -> None:
         )
 
 
+def _build_extraction_profiles(from_pdf: bool) -> list[_ExtractionAttemptProfile]:
+    compact_prompt = _get_env_str("VLM_COMPACT_PROMPT_TEMPLATE", "lab_report_compact")
+    profiles: list[_ExtractionAttemptProfile] = [
+        _ExtractionAttemptProfile(name="default", prompt_template="lab_report"),
+        _ExtractionAttemptProfile(name="compact_prompt", prompt_template=compact_prompt),
+    ]
+    if from_pdf:
+        profiles.append(
+            _ExtractionAttemptProfile(
+                name="compact_pdf_retry",
+                prompt_template=compact_prompt,
+                pdf_max_pages=_get_bounded_env_int("VLM_RETRY_MAX_PAGES", 3, 1, 10),
+                pdf_render_zoom=_get_bounded_env_float(
+                    "VLM_RETRY_RENDER_ZOOM", 1.2, 1.0, 3.0
+                ),
+            )
+        )
+    return profiles
+
+
 async def extract_lab_report_from_image(
     image_bytes: bytes,
     content_type: str,
@@ -449,8 +525,10 @@ async def extract_lab_report_from_image(
     Extract the raw VLM JSON structure from a lab report image.
     Accepts common image types or PDF (rasterized server-side).
     """
+    source_bytes = image_bytes
+    source_content_type = content_type
     image_bytes, content_type, from_pdf = normalize_lab_upload_to_image_bytes(
-        image_bytes, content_type
+        source_bytes, source_content_type
     )
     if from_pdf:
         _emit_progress(
@@ -459,42 +537,70 @@ async def extract_lab_report_from_image(
             "Rasterized PDF to PNG for analysis",
         )
 
-    _emit_progress(progress_callback, "validate_input", "Validated image payload")
-    validate_image_bytes(image_bytes=image_bytes, content_type=content_type)
-
-    _emit_progress(progress_callback, "mask_pii", "Masked private data before VLM call")
-    safe_image_bytes, safe_content_type = _mask_private_image_regions(
-        image_bytes=image_bytes,
-        content_type=content_type,
-    )
-
     client = get_client()
-    prompt = load_prompt("lab_report")
-
-    _emit_progress(progress_callback, "prepare_prompt", "Prepared extraction prompt")
-    b64 = base64.b64encode(safe_image_bytes).decode("ascii")
-    data_uri = f"data:{safe_content_type};base64,{b64}"
-
-    system_msg = prompt.render_system(extra_instructions=extra_instructions or "")
-    user_msg = prompt.render_user(context=context or "")
-
     model = _get_vlm_model()
     model_candidates = _parse_model_candidates(model)
-    max_tokens = _get_env_int("VLM_MAX_TOKENS", 8192)
+    max_tokens = _get_bounded_env_int("VLM_MAX_TOKENS", 8192, 256, 32768)
     temperature = _get_env_float("VLM_TEMPERATURE", 0.1)
+    profiles = _build_extraction_profiles(from_pdf=from_pdf)
 
-    _emit_progress(progress_callback, "vlm_inference", "Sent masked report to VLM")
-    first_pass_raw = await _call_vlm_json_with_model_fallbacks(
-        client=client,
-        model_candidates=model_candidates,
-        temperature=temperature,
-        max_tokens=max_tokens,
-        system_msg=system_msg,
-        user_content=[
-            {"type": "text", "text": user_msg},
-            {"type": "image_url", "image_url": {"url": data_uri}},
-        ],
-    )
+    first_pass_raw: str | None = None
+    system_msg: str | None = None
+    data_uri: str | None = None
+    last_overflow_error: _RetryableOverflowError | None = None
+    for profile in profiles:
+        try:
+            attempt_image_bytes, attempt_content_type, _ = normalize_lab_upload_to_image_bytes(
+                source_bytes,
+                source_content_type,
+                pdf_max_pages_override=profile.pdf_max_pages,
+                pdf_render_zoom_override=profile.pdf_render_zoom,
+            )
+            _emit_progress(progress_callback, "validate_input", "Validated image payload")
+            validate_image_bytes(
+                image_bytes=attempt_image_bytes, content_type=attempt_content_type
+            )
+            _emit_progress(
+                progress_callback, "mask_pii", "Masked private data before VLM call"
+            )
+            safe_image_bytes, safe_content_type = _mask_private_image_regions(
+                image_bytes=attempt_image_bytes,
+                content_type=attempt_content_type,
+            )
+            prompt = load_prompt(profile.prompt_template)
+            _emit_progress(progress_callback, "prepare_prompt", "Prepared extraction prompt")
+            b64 = base64.b64encode(safe_image_bytes).decode("ascii")
+            data_uri = f"data:{safe_content_type};base64,{b64}"
+            system_msg = prompt.render_system(extra_instructions=extra_instructions or "")
+            user_msg = prompt.render_user(context=context or "")
+
+            _emit_progress(progress_callback, "vlm_inference", "Sent masked report to VLM")
+            first_pass_raw = await _call_vlm_json_with_model_fallbacks(
+                client=client,
+                model_candidates=model_candidates,
+                temperature=temperature,
+                max_tokens=max_tokens,
+                system_msg=system_msg,
+                user_content=[
+                    {"type": "text", "text": user_msg},
+                    {"type": "image_url", "image_url": {"url": data_uri}},
+                ],
+            )
+            break
+        except _RetryableOverflowError as exc:
+            last_overflow_error = exc
+            logger.warning(
+                "Retrying lab extraction after token/context overflow (profile=%s)",
+                profile.name,
+            )
+            continue
+
+    if first_pass_raw is None or system_msg is None or data_uri is None:
+        raise ExtractionProviderError(
+            "VLM hit token/context limits after retries. "
+            "Try a shorter report or tune VLM_MAX_TOKENS, VLM_RETRY_MAX_PAGES, and VLM_RETRY_RENDER_ZOOM."
+        ) from last_overflow_error
+
     logger.info("VLM first-pass raw response: %s", first_pass_raw)
     _emit_progress(progress_callback, "parse_response", "Parsed first-pass VLM JSON")
     first_pass = parse_vlm_json(first_pass_raw)

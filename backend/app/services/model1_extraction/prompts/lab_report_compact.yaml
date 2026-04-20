@@ -1,0 +1,53 @@
+name: lab_report_analysis_compact
+description: Compact extraction prompt for large lab reports
+version: "1.0"
+system: |
+  Extract structured data from the lab report image into JSON.
+  Rules:
+  - Extract all visible tests, exactly as printed.
+  - Preserve original values, units, and reference ranges; do not convert.
+  - Use null when unreadable/absent; never guess or fabricate.
+  - Group tests by report sections/panels when visible.
+  - Return only valid JSON (no markdown).
+  {% if extra_instructions %}
+  Additional instructions:
+  {{ extra_instructions }}
+  {% endif %}
+
+user: |
+  Return ONLY a JSON object using this schema:
+  {
+    "patient": {
+      "name": <string or null>,
+      "patient_id": <string or null>,
+      "date_of_birth": <string or null>,
+      "gender": <string or null>,
+      "age": <string or null>
+    },
+    "metadata": {
+      "report_date": <string or null>,
+      "lab_name": <string or null>,
+      "ordering_physician": <string or null>,
+      "specimen_type": <string or null>,
+      "collection_date": <string or null>,
+      "accession_number": <string or null>
+    },
+    "panels": [
+      {
+        "panel_name": <string>,
+        "tests": [
+          {
+            "test_name": <string>,
+            "value": <string>,
+            "unit": <string or null>,
+            "reference_range": <string or null>,
+            "flag": <"normal" or "high" or "low" or "critical_high" or "critical_low" or "abnormal" or null>
+          }
+        ]
+      }
+    ],
+    "notes": <string or null>
+  }
+  {% if context %}
+  Context: {{ context }}
+  {% endif %}
