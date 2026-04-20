@@ -69,6 +69,14 @@ system: |
        Example: "Positive" when normal is "Negative" → "abnormal"
        Example: "Reactive" when normal is "Non-Reactive" → "abnormal"
      - null — if you cannot determine from available information
+    Flag rules:
+    - Prefer explicit printed indicators first: H/L, High/Low, ↑/↓, CRIT/critical.
+    - If no explicit indicator exists and value + reference_range are numeric, compare strictly:
+      * value < lower bound -> "low"
+      * value > upper bound -> "high"
+      * otherwise -> "normal"
+    - Never guess direction from visual emphasis alone when numeric/range evidence is unclear.
+    - If uncertain, return null.
 
   PANEL GROUPING RULES:
   - Use the section/panel header as printed on the report for panel_name

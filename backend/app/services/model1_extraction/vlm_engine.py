@@ -67,6 +67,30 @@ def _emit_progress(
     logger.info("[model1-checklist] %s - %s", step_id, label)
 
 
+def _parse_model_candidates(primary_model: str) -> list[str]:
+    """
+    Build ordered model candidates from the primary model + optional fallbacks.
+    Env format:
+      VLM_MODEL_FALLBACKS=model-a,model-b,model-c
+    """
+    seen: set[str] = set()
+    out: list[str] = []
+
+    def _add(m: str) -> None:
+        mm = m.strip()
+        if not mm or mm in seen:
+            return
+        seen.add(mm)
+        out.append(mm)
+
+    _add(primary_model)
+    raw = _get_env_str("VLM_MODEL_FALLBACKS", "")
+    if raw:
+        for m in raw.split(","):
+            _add(m)
+    return out
+
+
 def _is_pdf_payload(data: bytes, content_type: str | None) -> bool:
     ct = (content_type or "").split(";")[0].strip().lower()
     if ct == "application/pdf":
@@ -234,6 +258,9 @@ async def _call_vlm_json(
                 {"role": "user", "content": user_content},
             ],
         )
+    except openai.NotFoundError:
+        # Let caller handle provider "model not found" fallbacks.
+        raise
     except openai.BadRequestError as e:
         raise ExtractionRequestError(
             f"VLM rejected the request: {getattr(e, 'message', str(e))}"
@@ -255,6 +282,48 @@ async def _call_vlm_json(
     if raw is None:
         raise ExtractionResponseParseError("VLM returned an empty response body.")
     return raw
+
+
+async def _call_vlm_json_with_model_fallbacks(
+    *,
+    client: AsyncOpenAI,
+    model_candidates: list[str],
+    temperature: float,
+    max_tokens: int,
+    system_msg: str,
+    user_content: list[dict],
+) -> str:
+    last_not_found: Exception | None = None
+    for model in model_candidates:
+        try:
+            logger.info("Trying VLM model: %s", model)
+            return await _call_vlm_json(
+                client=client,
+                model=model,
+                temperature=temperature,
+                max_tokens=max_tokens,
+                system_msg=system_msg,
+                user_content=user_content,
+            )
+        except openai.NotFoundError as e:
+            last_not_found = e
+            logger.warning("VLM model not found: %s", model)
+            continue
+        except ExtractionRequestError as e:
+            msg = str(e).lower()
+            # Some providers return "bad request" for unknown model IDs.
+            if "model" in msg and ("not found" in msg or "does not exist" in msg):
+                last_not_found = e
+                logger.warning("VLM model unavailable: %s", model)
+                continue
+            raise
+
+    if last_not_found is not None:
+        raise ExtractionProviderError(
+            "No available VLM model found. "
+            "Check VLM_MODEL/VLM_MODEL_FALLBACKS for provider-supported model IDs."
+        ) from last_not_found
+    raise ExtractionProviderError("No VLM model candidates were configured.")
 
 
 def _sanitize_extracted_patient_data(report: LabReportData) -> LabReportData:
@@ -376,13 +445,14 @@ async def extract_lab_report_from_image(
     user_msg = prompt.render_user(context=context or "")
 
     model = _get_env_str("VLM_MODEL", "meta-llama/llama-4-scout-17b-16e-instruct")
+    model_candidates = _parse_model_candidates(model)
     max_tokens = _get_env_int("VLM_MAX_TOKENS", 8192)
     temperature = _get_env_float("VLM_TEMPERATURE", 0.1)
 
     _emit_progress(progress_callback, "vlm_inference", "Sent masked report to VLM")
-    first_pass_raw = await _call_vlm_json(
+    first_pass_raw = await _call_vlm_json_with_model_fallbacks(
         client=client,
-        model=model,
+        model_candidates=model_candidates,
         temperature=temperature,
         max_tokens=max_tokens,
         system_msg=system_msg,
@@ -412,9 +482,9 @@ async def extract_lab_report_from_image(
             "- Never invent data.\n\n"
             f"Current extracted JSON:\n{first_pass.model_dump_json()}"
         )
-        reviewed_raw = await _call_vlm_json(
+        reviewed_raw = await _call_vlm_json_with_model_fallbacks(
             client=client,
-            model=model,
+            model_candidates=model_candidates,
             temperature=0.0,
             max_tokens=max_tokens,
             system_msg=system_msg,

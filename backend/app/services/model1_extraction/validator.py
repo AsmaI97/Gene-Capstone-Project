@@ -177,36 +177,19 @@ def _status_and_critical_from_flag(
     ref_low: float,
     ref_high: float,
 ) -> tuple[LabStatus, bool]:
-    if flag is None:
-        # If we don't know the flag, infer using the numeric range.
-        if value < ref_low:
-            return LabStatus.abnormal_low, False
-        if value > ref_high:
-            return LabStatus.abnormal_high, False
-        return LabStatus.normal, False
+    # Numeric range should be the source of truth when available, even if the
+    # model's directional flag is noisy (e.g., "high" while value is in-range).
+    if value < ref_low:
+        status = LabStatus.abnormal_low
+    elif value > ref_high:
+        status = LabStatus.abnormal_high
+    else:
+        status = LabStatus.normal
 
-    if flag == ResultFlag.normal:
-        return LabStatus.normal, False
-    if flag == ResultFlag.high:
-        return LabStatus.abnormal_high, False
-    if flag == ResultFlag.low:
-        return LabStatus.abnormal_low, False
-    if flag == ResultFlag.critical_high:
-        return LabStatus.abnormal_high, True
-    if flag == ResultFlag.critical_low:
-        return LabStatus.abnormal_low, True
-
-    if flag == ResultFlag.abnormal:
-        # "abnormal" is directionless in VLM output; use numeric bounds to infer direction.
-        if value < ref_low:
-            return LabStatus.abnormal_low, False
-        if value > ref_high:
-            return LabStatus.abnormal_high, False
-        # If it still doesn't fit, treat as normal (could be a qualitative mismatch we can't represent).
-        return LabStatus.normal, False
-
-    # Should never happen, but keep it explicit.
-    raise ExtractionValidationError(f"Unhandled ResultFlag: {flag}")
+    # Keep criticality from explicit critical flags; do not infer criticality
+    # from directional mismatch.
+    is_critical = flag in {ResultFlag.critical_high, ResultFlag.critical_low}
+    return status, is_critical
 
 
 def convert_lab_report_data_to_lab_records(
