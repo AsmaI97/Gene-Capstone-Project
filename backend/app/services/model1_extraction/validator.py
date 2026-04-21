@@ -46,9 +46,13 @@ def _parse_date_maybe(raw: str | None) -> date | None:
     if not s:
         return None
 
-    # If there's a time portion, keep only the date portion.
-    if " " in s:
-        s = s.split(" ", 1)[0]
+    # Strip common trailing time portions while preserving month-name dates
+    # like "21 Apr 2026".
+    s = re.sub(
+        r"[T ]\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$",
+        "",
+        s,
+    ).strip()
 
     for fmt in _DATE_FORMATS:
         try:
@@ -148,6 +152,20 @@ def _parse_reference_range_maybe(raw: str | None) -> tuple[float, float] | None:
     return None
 
 
+def _fallback_reference_range(value: float, flag: ResultFlag | None) -> tuple[float, float]:
+    """
+    Provide a deterministic numeric range when the report omits reference_range.
+
+    This keeps numeric rows storable for downstream insights while preserving flag
+    direction when available.
+    """
+    if flag in (ResultFlag.high, ResultFlag.critical_high):
+        return value - 1.0, value - 0.001
+    if flag in (ResultFlag.low, ResultFlag.critical_low):
+        return value + 0.001, value + 1.0
+    return value, value
+
+
 def _parse_deviation_pct_maybe(
     value: float,
     status: LabStatus,
@@ -239,10 +257,12 @@ def convert_lab_report_data_to_lab_records(
             # We can only store numeric values in the backend right now, because
             # the downstream pipeline does numeric time-series math.
             value = _parse_numeric_maybe(t.value)
-            unit = (t.unit or "").strip()
+            unit = (t.unit or "").strip() or "unknown"
             ref_range = _parse_reference_range_maybe(t.reference_range)
-            if value is None or not unit or ref_range is None:
+            if value is None:
                 continue
+            if ref_range is None:
+                ref_range = _fallback_reference_range(value, t.flag)
 
             ref_low, ref_high = ref_range
             status, is_critical = _status_and_critical_from_flag(
