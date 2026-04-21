@@ -6,7 +6,7 @@
 <title>جين — خزانة صحتك الذكية</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800;9..40,900&family=Cairo:wght@400;500;600;700;800;900&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Noto+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 /* ── TOKENS ─────────────────────────────────────────────────────────── */
 :root{
@@ -27,10 +27,12 @@
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth}
 body{
-  font-family:'Cairo','DM Sans',system-ui,sans-serif;
+  font-family:'Noto Sans Arabic',system-ui,sans-serif;
+  font-weight:500;
   color:var(--ink);background:var(--sky);
   -webkit-font-smoothing:antialiased;overflow-x:hidden;
 }
+h1,h2,h3,h4{font-weight:700}
 .mono{font-family:'DM Mono',monospace}
 .wrap{max-width:1200px;margin:0 auto;padding:0 32px}
 
@@ -46,7 +48,7 @@ body{
 .logo{display:inline-flex;align-items:center;gap:10px;text-decoration:none}
 .logo-dna{position:relative;width:36px;height:42px}
 .logo-text{display:flex;flex-direction:column;line-height:1}
-.logo-ar{font-family:'Cairo',sans-serif;font-size:22px;font-weight:900;color:var(--ink);letter-spacing:-.02em}
+.logo-ar{font-family:'Noto Sans Arabic',sans-serif;font-size:22px;font-weight:700;color:var(--ink);letter-spacing:-.02em}
 .logo-en{font-family:'DM Mono',monospace;font-size:9px;color:var(--royal);letter-spacing:3px;margin-top:3px;text-transform:uppercase}
 .nav-links{display:flex;gap:4px;list-style:none;margin:0 auto}
 .nav-links a{
@@ -94,8 +96,8 @@ body{
 }
 .hero-label .dot{width:7px;height:7px;border-radius:50%;background:var(--lime)}
 .hero h1{
-  font-family:'Cairo',sans-serif;font-size:clamp(40px,5.5vw,68px);
-  font-weight:900;line-height:1.12;letter-spacing:-.02em;color:var(--ink);
+  font-family:'Noto Sans Arabic',sans-serif;font-size:clamp(40px,5.5vw,68px);
+  font-weight:700;line-height:1.12;letter-spacing:-.02em;color:var(--ink);
   margin-bottom:22px;
 }
 .hero h1 .accent{
@@ -123,6 +125,7 @@ body{
 .stat-item .num{
   font-family:'DM Mono',monospace;font-size:28px;font-weight:500;color:var(--ink);
 }
+.stat-item .num.num-ar{font-family:'Noto Sans Arabic',system-ui,sans-serif;font-size:22px;font-weight:700;line-height:1.2}
 .stat-item .lbl{font-size:13px;color:var(--muted);margin-top:2px}
 
 /* ── 3D SHAPES ───────────────────────────────────────────────────────── */
@@ -173,13 +176,14 @@ body{
   border:1px solid var(--border);
 }
 .mock-metric .m-lbl{font-size:9px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.5px}
-.mock-metric .m-val{font-size:20px;font-weight:800;color:var(--ink);margin-top:4px}
+.mock-metric .m-val{font-size:20px;font-weight:700;color:var(--ink);margin-top:4px}
 .mock-metric.lime{background:var(--lime);border-color:var(--lime-2)}
 .mock-insight{
   background:var(--sky);border-radius:12px;padding:12px 14px;margin-bottom:10px;
   display:flex;align-items:center;gap:10px;border-right:3px solid var(--warn);
 }
-.mock-insight .mi-icon{font-size:16px}
+.mock-insight .mi-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;background:var(--warn)}
+.mock-insight-ok .mi-dot{background:var(--ok)}
 .mock-insight .mi-text{font-size:11px;color:var(--ink-2);font-weight:600;line-height:1.4}
 .mock-insight-ok{border-right-color:var(--ok)}
 .mock-chat{
@@ -188,14 +192,15 @@ body{
 }
 .mock-chat-ic{
   width:32px;height:32px;border-radius:10px;background:rgba(255,255,255,.2);
-  display:grid;place-items:center;font-size:16px;flex-shrink:0;
+  display:grid;place-items:center;flex-shrink:0;color:#fff;
 }
+.mock-chat-ic svg{width:18px;height:18px}
 .mock-chat .mc-title{font-size:11px;font-weight:700;color:#fff}
 .mock-chat .mc-sub{font-size:10px;color:rgba(255,255,255,.7);margin-top:1px}
 .badge-float{
   position:absolute;top:-14px;left:-14px;
   background:var(--lime);color:var(--ink);
-  font-size:11px;font-weight:800;padding:6px 12px;border-radius:100px;
+  font-size:11px;font-weight:700;padding:6px 12px;border-radius:100px;
   box-shadow:var(--shadow-sm);border:2px solid #fff;
   font-family:'DM Mono',monospace;letter-spacing:.5px;
 }
@@ -223,8 +228,8 @@ body{
 }
 .section-label::before{content:'';width:20px;height:1.5px;background:var(--royal)}
 .section h2{
-  font-family:'Cairo',sans-serif;font-size:clamp(28px,4vw,44px);
-  font-weight:900;line-height:1.2;letter-spacing:-.02em;color:var(--ink);
+  font-family:'Noto Sans Arabic',sans-serif;font-size:clamp(28px,4vw,44px);
+  font-weight:700;line-height:1.2;letter-spacing:-.02em;color:var(--ink);
   margin-bottom:16px;max-width:640px;
 }
 .section h2 .lime-mark{
@@ -249,11 +254,12 @@ body{
 .feat-ic{
   width:56px;height:56px;border-radius:16px;
   background:var(--icon-bg,rgba(219,242,98,.2));
-  display:grid;place-items:center;font-size:26px;margin-bottom:22px;
+  display:grid;place-items:center;margin-bottom:22px;color:var(--ink-2);
 }
+.feat-ic svg{width:28px;height:28px}
 .feat-card.c-seafoam .feat-ic{background:rgba(122,165,167,.15)}
 .feat-card.c-royal .feat-ic{background:rgba(27,97,235,.1)}
-.feat-card h3{font-size:18px;font-weight:800;color:var(--ink);margin-bottom:10px}
+.feat-card h3{font-size:18px;font-weight:700;color:var(--ink);margin-bottom:10px}
 .feat-card p{font-size:14.5px;color:var(--muted);line-height:1.7}
 .feat-tag{
   display:inline-flex;align-items:center;gap:6px;margin-top:20px;
@@ -282,7 +288,7 @@ body{
 .step-line{flex:1;width:2px;background:linear-gradient(180deg,var(--lime),rgba(219,242,98,.1));margin-top:4px}
 .step:last-child .step-line{display:none}
 .step-body{padding-top:8px}
-.step-body h4{font-size:16px;font-weight:800;color:var(--ink);margin-bottom:6px}
+.step-body h4{font-size:16px;font-weight:700;color:var(--ink);margin-bottom:6px}
 .step-body p{font-size:14px;color:var(--muted);line-height:1.65}
 .how-visual{position:relative}
 .how-card{
@@ -292,9 +298,10 @@ body{
 .how-card-head{display:flex;align-items:center;gap:12px;margin-bottom:18px}
 .how-card-ic{
   width:44px;height:44px;border-radius:12px;background:var(--lime);
-  display:grid;place-items:center;font-size:20px;
+  display:grid;place-items:center;color:var(--ink);
 }
-.how-card-title{font-size:15px;font-weight:800;color:var(--ink)}
+.how-card-ic svg{width:24px;height:24px}
+.how-card-title{font-size:15px;font-weight:700;color:var(--ink)}
 .how-card-sub{font-size:12px;color:var(--muted);margin-top:2px}
 .progress-list{display:flex;flex-direction:column;gap:10px}
 .progress-item{
@@ -303,18 +310,22 @@ body{
 }
 .progress-item .pi-check{
   width:22px;height:22px;border-radius:50%;flex-shrink:0;
-  display:grid;place-items:center;font-size:11px;
+  display:grid;place-items:center;
 }
+.progress-item .pi-check svg{display:block}
 .pi-done{background:var(--lime);color:var(--ink)}
 .pi-doing{background:var(--royal);color:#fff}
 .pi-wait{background:var(--border);color:var(--muted)}
+@keyframes landingSpin{to{transform:rotate(360deg)}}
+.landing-spin{animation:landingSpin 1s linear infinite}
 .how-float{
   position:absolute;bottom:-20px;left:-20px;
   background:#fff;border:1px solid var(--border);border-radius:14px;
   padding:12px 16px;box-shadow:var(--shadow-sm);
   font-size:12px;font-weight:700;color:var(--ink);
 }
-.how-float span{color:var(--ok)}
+.how-float .how-float-ic{color:var(--ok);display:inline-flex;vertical-align:middle;margin-inline-end:6px}
+.how-float .how-float-ic svg{display:block}
 
 /* ── CHAT PREVIEW ────────────────────────────────────────────────────── */
 .chat-preview{padding:96px 0;background:linear-gradient(160deg,var(--sky) 0%,#eaf6ff 100%)}
@@ -332,9 +343,10 @@ body{
 .chat-ai-av{
   width:38px;height:38px;border-radius:12px;
   background:linear-gradient(135deg,var(--lime) 0%,#a8d020 100%);
-  display:grid;place-items:center;font-size:18px;
+  display:grid;place-items:center;color:var(--ink);
 }
-.chat-ai-name{font-size:14px;font-weight:800;color:#fff}
+.chat-ai-av svg{width:22px;height:22px}
+.chat-ai-name{font-size:14px;font-weight:700;color:#fff}
 .chat-ai-status{font-size:11px;color:var(--lime);display:flex;align-items:center;gap:5px;margin-top:2px}
 .chat-ai-status::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--lime)}
 .chat-msgs{padding:20px;display:flex;flex-direction:column;gap:12px}
@@ -363,6 +375,10 @@ body{
   border:0;cursor:pointer;display:grid;place-items:center;
   box-shadow:0 4px 12px var(--lime-glow);
 }
+.cp-checks{margin-top:32px;display:flex;flex-direction:column;gap:14px}
+.cp-checkline{display:flex;align-items:center;gap:12px;font-size:14.5px;color:var(--ink-2);font-weight:500}
+.cp-chk{width:28px;height:28px;border-radius:50%;background:var(--lime);display:grid;place-items:center;flex-shrink:0;color:var(--ink)}
+.cp-chk svg{width:14px;height:14px}
 
 /* ── TESTIMONIALS ────────────────────────────────────────────────────── */
 .testi{padding:96px 0}
@@ -373,17 +389,18 @@ body{
   padding:30px;box-shadow:var(--shadow-xs);transition:.2s;
 }
 .testi-card:hover{box-shadow:var(--shadow-md);transform:translateY(-4px)}
-.testi-stars{color:var(--warn);font-size:16px;margin-bottom:16px;letter-spacing:2px}
+.testi-stars{display:flex;gap:3px;color:var(--warn);margin-bottom:16px}
+.testi-stars svg{width:15px;height:15px;fill:currentColor}
 .testi-quote{font-size:15px;color:var(--ink-2);line-height:1.75;margin-bottom:22px;font-weight:500}
 .testi-author{display:flex;align-items:center;gap:12px}
 .testi-av{
   width:44px;height:44px;border-radius:50%;flex-shrink:0;
   background:linear-gradient(135deg,var(--lime),var(--seafoam));
-  display:grid;place-items:center;color:#fff;font-weight:800;font-size:16px;
+  display:grid;place-items:center;color:#fff;font-weight:700;font-size:16px;
 }
 .testi-av.av2{background:linear-gradient(135deg,var(--royal),var(--skyblue))}
 .testi-av.av3{background:linear-gradient(135deg,var(--seafoam),var(--skyblue))}
-.testi-name{font-size:14px;font-weight:800;color:var(--ink)}
+.testi-name{font-size:14px;font-weight:700;color:var(--ink)}
 .testi-role{font-size:12px;color:var(--muted)}
 
 /* ── FINAL CTA ───────────────────────────────────────────────────────── */
@@ -400,14 +417,14 @@ body{
 .final-cta::after{
   content:'';position:absolute;bottom:-120px;left:-120px;
   width:400px;height:400px;border-radius:50%;
-  background:rgba(134,176,255,.1);filter:blur:80px;
+  background:rgba(134,176,255,.1);filter:blur(80px);
 }
 .final-cta-inner{
   position:relative;z-index:2;text-align:center;
 }
 .final-cta h2{
-  font-family:'Cairo',sans-serif;font-size:clamp(30px,4.5vw,52px);
-  font-weight:900;color:#fff;line-height:1.18;margin-bottom:16px;letter-spacing:-.02em;
+  font-family:'Noto Sans Arabic',sans-serif;font-size:clamp(30px,4.5vw,52px);
+  font-weight:700;color:#fff;line-height:1.18;margin-bottom:16px;letter-spacing:-.02em;
 }
 .final-cta h2 .lime{color:var(--lime)}
 .final-cta p{font-size:17px;color:rgba(255,255,255,.65);line-height:1.7;max-width:500px;margin:0 auto 40px}
@@ -432,7 +449,7 @@ body{
 @media(max-width:600px){.footer-inner{grid-template-columns:1fr}}
 .footer-brand{}
 .footer-logo{display:flex;align-items:center;gap:10px;margin-bottom:14px}
-.footer-logo-text{font-family:'Cairo',sans-serif;font-size:22px;font-weight:900;color:#fff}
+.footer-logo-text{font-family:'Noto Sans Arabic',sans-serif;font-size:22px;font-weight:700;color:#fff}
 .footer-desc{font-size:13.5px;color:rgba(255,255,255,.45);line-height:1.7;max-width:260px}
 .footer-col h4{font-size:12px;font-weight:700;color:rgba(255,255,255,.4);text-transform:uppercase;letter-spacing:2px;margin-bottom:16px;font-family:'DM Mono',monospace}
 .footer-col a{display:block;font-size:14px;color:rgba(255,255,255,.6);text-decoration:none;margin-bottom:10px;transition:.15s}
@@ -444,7 +461,7 @@ body{
 .footer-copy{font-size:13px;color:rgba(255,255,255,.3);font-family:'DM Mono',monospace}
 .footer-badge{
   background:var(--lime);color:var(--ink);
-  font-size:11px;font-weight:800;padding:5px 12px;border-radius:100px;
+  font-size:11px;font-weight:700;padding:5px 12px;border-radius:100px;
   font-family:'DM Mono',monospace;
 }
 </style>
@@ -520,7 +537,7 @@ body{
             <div class="lbl">خصوصية البيانات</div>
           </div>
           <div class="stat-item">
-            <div class="num">∞</div>
+            <div class="num num-ar">غير محدود</div>
             <div class="lbl">تحاليل مدعومة</div>
           </div>
         </div>
@@ -530,7 +547,7 @@ body{
         <div class="shape-sphere"></div>
         <div class="shape-ring"></div>
         <div class="mockup-wrap">
-          <div class="badge-float">✦ AI POWERED</div>
+          <div class="badge-float">AI POWERED</div>
           <div class="mockup">
             <div class="mockup-bar">
               <div class="mockup-dot" style="background:#ef4444"></div>
@@ -539,7 +556,7 @@ body{
             </div>
             <div class="mockup-body">
               <div class="mock-header">
-                <div class="mock-greeting">مرحباً، محمد 👋</div>
+                <div class="mock-greeting">مرحباً، محمد</div>
                 <div class="mock-date mono">APR 16 · 2026</div>
               </div>
               <div class="mock-metrics">
@@ -557,15 +574,15 @@ body{
                 </div>
               </div>
               <div class="mock-insight">
-                <div class="mi-icon">⚠️</div>
+                <div class="mi-dot" aria-hidden="true"></div>
                 <div class="mi-text">فيتامين D أقل من الحد الطبيعي — يوصى بمكمل يومي</div>
               </div>
               <div class="mock-insight mock-insight-ok">
-                <div class="mi-icon">✅</div>
+                <div class="mi-dot" aria-hidden="true"></div>
                 <div class="mi-text">ضغط الدم تحسّن 6% مقارنة بالشهر الماضي</div>
               </div>
               <div class="mock-chat">
-                <div class="mock-chat-ic">🤖</div>
+                <div class="mock-chat-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5" y="7" width="14" height="11" rx="3"/><circle cx="9.5" cy="12.5" r="1" fill="currentColor" stroke="none"/><circle cx="14.5" cy="12.5" r="1" fill="currentColor" stroke="none"/><path stroke-linecap="round" d="M9 16.5h6"/></svg></div>
                 <div>
                   <div class="mc-title">اسأل جين AI</div>
                   <div class="mc-sub">محادثة صحية مخصصة لك</div>
@@ -603,40 +620,40 @@ body{
     <p class="lead">من رفع التحاليل إلى توليد تقرير الطبيب — كل شيء في مكان واحد ذكي</p>
     <div class="feat-grid">
       <div class="feat-card c-lime">
-        <div class="feat-ic">🔬</div>
+        <div class="feat-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597-1.197 1.222-3.667 1.222m4.5 0a24.274 24.274 0 01-1.421.343m0 0V18a3 3 0 01-3 3H9a3 3 0 01-3-3v-3.757c0-1.02.327-1.949.862-2.683"/></svg></div>
         <h3>تحاليل ذكية</h3>
         <p>ارفع صورة تقريرك المختبري — جين تقرأه، تصنّفه، وتبرز أي قيم غير طبيعية في ثوانٍ باستخدام تقنية VLM.</p>
-        <div class="feat-tag">↳ AI Extraction</div>
+        <div class="feat-tag">AI Extraction</div>
       </div>
       <div class="feat-card c-seafoam">
-        <div class="feat-ic">💊</div>
+        <div class="feat-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="10" width="13" height="6" rx="3" transform="rotate(-45 12 13)"/><path stroke-linecap="round" d="M9 15l6-6"/></svg></div>
         <h3>متابعة الأدوية</h3>
         <p>سجّل أدويتك وجرعاتك، وتابع الالتزام اليومي. جين تُذكّرك قبل نفاد المخزون بـ 3 أيام.</p>
-        <div class="feat-tag">↳ Smart Reminders</div>
+        <div class="feat-tag">Smart Reminders</div>
       </div>
       <div class="feat-card c-royal">
-        <div class="feat-ic">📄</div>
+        <div class="feat-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M7 3h7l5 5v13a2 2 0 01-2 2H7a2 2 0 01-2-2V5a2 2 0 012-2z"/><path stroke-linecap="round" stroke-linejoin="round" d="M14 3v5h5"/></svg></div>
         <h3>تقرير الطبيب</h3>
         <p>اضغط زراً واحداً لإنشاء تقرير PDF شامل يضم تحاليلك وأدويتك ورؤى الذكاء الاصطناعي — جاهز للطبيب.</p>
-        <div class="feat-tag">↳ PDF Generation</div>
+        <div class="feat-tag">PDF Generation</div>
       </div>
       <div class="feat-card c-seafoam">
-        <div class="feat-ic">🧬</div>
+        <div class="feat-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" d="M9 3c2 2 4 4 4 6s-2 4-4 6-4 4-4 6M15 3c-2 2-4 4-4 6s2 4 4 6 4 4 4 6"/><path stroke-linecap="round" d="M9 9h6M9 15h6"/></svg></div>
         <h3>شجرة العائلة الصحية</h3>
         <p>سجّل التاريخ الصحي العائلي وجين تحسب مؤشر الخطر الوراثي وتنبّهك للفحوصات الوقائية المناسبة.</p>
-        <div class="feat-tag">↳ Heredity Risk</div>
+        <div class="feat-tag">Heredity Risk</div>
       </div>
       <div class="feat-card c-lime">
-        <div class="feat-ic">💬</div>
+        <div class="feat-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M8 10h8M8 14h5M6 4h12a3 3 0 013 3v8a3 3 0 01-3 3H11l-4 3v-3H6a3 3 0 01-3-3V7a3 3 0 013-3z"/></svg></div>
         <h3>جين AI — محادثتك الصحية</h3>
         <p>اسأل جين عن تحاليلك وأعراضك وأدويتك — تجيب بلغة واضحة، مستندةً إلى بياناتك الحقيقية.</p>
-        <div class="feat-tag">↳ RAG Chat</div>
+        <div class="feat-tag">RAG Chat</div>
       </div>
       <div class="feat-card c-royal">
-        <div class="feat-ic">📅</div>
+        <div class="feat-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" d="M8 4V2m8 2V2M5 10h14M6 4h12a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2z"/></svg></div>
         <h3>السجل الزمني الصحي</h3>
         <p>عرض تسلسلي لكل أحداثك الصحية — تحليل، دواء، عرض، رؤية — مع فلاتر ذكية للمقارنة والتتبع.</p>
-        <div class="feat-tag">↳ Health Timeline</div>
+        <div class="feat-tag">Health Timeline</div>
       </div>
     </div>
   </div>
@@ -706,21 +723,21 @@ body{
       <div class="how-visual">
         <div class="how-card">
           <div class="how-card-head">
-            <div class="how-card-ic">🔬</div>
+            <div class="how-card-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597-1.197 1.222-3.667 1.222m4.5 0a24.274 24.274 0 01-1.421.343m0 0V18a3 3 0 01-3 3H9a3 3 0 01-3-3v-3.757c0-1.02.327-1.949.862-2.683"/></svg></div>
             <div>
               <div class="how-card-title">جاري قراءة تقريرك...</div>
               <div class="how-card-sub">نموذج VLM يعالج الصورة</div>
             </div>
           </div>
           <div class="progress-list">
-            <div class="progress-item"><div class="pi-check pi-done">✓</div> قراءة الصورة ومسح البيانات الخاصة</div>
-            <div class="progress-item"><div class="pi-check pi-done">✓</div> استخراج القيم المختبرية</div>
-            <div class="progress-item"><div class="pi-check pi-done">✓</div> تصنيف النتائج (طبيعي / غير طبيعي)</div>
-            <div class="progress-item"><div class="pi-check pi-doing">⟳</div> توليد رؤى مخصصة...</div>
-            <div class="progress-item"><div class="pi-check pi-wait">○</div> حفظ التقرير في خزانتك</div>
+            <div class="progress-item"><div class="pi-check pi-done" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></div> قراءة الصورة ومسح البيانات الخاصة</div>
+            <div class="progress-item"><div class="pi-check pi-done" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></div> استخراج القيم المختبرية</div>
+            <div class="progress-item"><div class="pi-check pi-done" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></div> تصنيف النتائج (طبيعي / غير طبيعي)</div>
+            <div class="progress-item"><div class="pi-check pi-doing" aria-hidden="true"><svg class="landing-spin" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99"/></svg></div> توليد رؤى مخصصة...</div>
+            <div class="progress-item"><div class="pi-check pi-wait" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/></svg></div> حفظ التقرير في خزانتك</div>
           </div>
         </div>
-        <div class="how-float"><span>✓</span> 12 تقرير محفوظ بأمان</div>
+        <div class="how-float"><span class="how-float-ic" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span> 12 تقرير محفوظ بأمان</div>
       </div>
     </div>
   </div>
@@ -737,17 +754,17 @@ body{
           جين لا تجيب بمعلومات عامة — تجيب بناءً على تحاليلك وأدويتك وأعراضك.
           كل إجابة مستندة، وكل رؤية مبنية على بياناتك الحقيقية.
         </p>
-        <div style="margin-top:32px;display:flex;flex-direction:column;gap:14px">
-          <div style="display:flex;align-items:center;gap:12px;font-size:14.5px;color:var(--ink-2);font-weight:500">
-            <span style="width:28px;height:28px;border-radius:50%;background:var(--lime);display:grid;place-items:center;font-size:12px;flex-shrink:0">✓</span>
+        <div class="cp-checks">
+          <div class="cp-checkline">
+            <span class="cp-chk" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>
             تستشهد بتحاليلك وتحدد رقم السجل
           </div>
-          <div style="display:flex;align-items:center;gap:12px;font-size:14.5px;color:var(--ink-2);font-weight:500">
-            <span style="width:28px;height:28px;border-radius:50%;background:var(--lime);display:grid;place-items:center;font-size:12px;flex-shrink:0">✓</span>
+          <div class="cp-checkline">
+            <span class="cp-chk" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>
             لا تشخيصات — نصائح وتوجيهات واضحة
           </div>
-          <div style="display:flex;align-items:center;gap:12px;font-size:14.5px;color:var(--ink-2);font-weight:500">
-            <span style="width:28px;height:28px;border-radius:50%;background:var(--lime);display:grid;place-items:center;font-size:12px;flex-shrink:0">✓</span>
+          <div class="cp-checkline">
+            <span class="cp-chk" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>
             محادثة محفوظة ومستمرة مع السياق الكامل
           </div>
         </div>
@@ -755,7 +772,7 @@ body{
       <div>
         <div class="chat-mock">
           <div class="chat-mock-head">
-            <div class="chat-ai-av">🧬</div>
+            <div class="chat-ai-av" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" d="M9 3c2 2 4 4 4 6s-2 4-4 6-4 4-4 6M15 3c-2 2-4 4-4 6s2 4 4 6 4 4 4 6"/><path stroke-linecap="round" d="M9 9h6M9 15h6"/></svg></div>
             <div>
               <div class="chat-ai-name">جين</div>
               <div class="chat-ai-status">متصل · جاهز</div>
@@ -763,7 +780,7 @@ body{
           </div>
           <div class="chat-msgs">
             <div class="chat-bubble ai">
-              أهلاً 👋 لاحظت أن <b>فيتامين D</b> في آخر تحليل (12 أبريل) أقل من الطبيعي: <b>22 ng/mL</b>. هل تودّ أن نناقش خطة تعويض مخصصة؟
+              أهلاً، لاحظت أن <b>فيتامين D</b> في آخر تحليل (12 أبريل) أقل من الطبيعي: <b>22 ng/mL</b>. هل تودّ أن نناقش خطة تعويض مخصصة؟
             </div>
             <div class="chat-bubble user">نعم، ماذا تقترح؟</div>
             <div class="chat-bubble ai">
@@ -793,7 +810,13 @@ body{
     <h2>صحة أوضح، <span class="lime-mark">حياة أفضل</span></h2>
     <div class="testi-grid">
       <div class="testi-card">
-        <div class="testi-stars">★★★★★</div>
+        <div class="testi-stars" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.25l2.8 6.47 7 .61-5.33 4.66 1.62 6.88L12 16.94l-6.09 3.93 1.62-6.88L2.2 9.33l7-.61L12 2.25z"/></svg>
+          <svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.25l2.8 6.47 7 .61-5.33 4.66 1.62 6.88L12 16.94l-6.09 3.93 1.62-6.88L2.2 9.33l7-.61L12 2.25z"/></svg>
+          <svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.25l2.8 6.47 7 .61-5.33 4.66 1.62 6.88L12 16.94l-6.09 3.93 1.62-6.88L2.2 9.33l7-.61L12 2.25z"/></svg>
+          <svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.25l2.8 6.47 7 .61-5.33 4.66 1.62 6.88L12 16.94l-6.09 3.93 1.62-6.88L2.2 9.33l7-.61L12 2.25z"/></svg>
+          <svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.25l2.8 6.47 7 .61-5.33 4.66 1.62 6.88L12 16.94l-6.09 3.93 1.62-6.88L2.2 9.33l7-.61L12 2.25z"/></svg>
+        </div>
         <p class="testi-quote">"أول مرة أفهم تحاليلي بشكل كامل. جين فسّرت كل قيمة وأعطتني خطة عملية — وليس مجرد أرقام مخيفة."</p>
         <div class="testi-author">
           <div class="testi-av">م</div>
@@ -804,7 +827,13 @@ body{
         </div>
       </div>
       <div class="testi-card">
-        <div class="testi-stars">★★★★★</div>
+        <div class="testi-stars" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.25l2.8 6.47 7 .61-5.33 4.66 1.62 6.88L12 16.94l-6.09 3.93 1.62-6.88L2.2 9.33l7-.61L12 2.25z"/></svg>
+          <svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.25l2.8 6.47 7 .61-5.33 4.66 1.62 6.88L12 16.94l-6.09 3.93 1.62-6.88L2.2 9.33l7-.61L12 2.25z"/></svg>
+          <svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.25l2.8 6.47 7 .61-5.33 4.66 1.62 6.88L12 16.94l-6.09 3.93 1.62-6.88L2.2 9.33l7-.61L12 2.25z"/></svg>
+          <svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.25l2.8 6.47 7 .61-5.33 4.66 1.62 6.88L12 16.94l-6.09 3.93 1.62-6.88L2.2 9.33l7-.61L12 2.25z"/></svg>
+          <svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.25l2.8 6.47 7 .61-5.33 4.66 1.62 6.88L12 16.94l-6.09 3.93 1.62-6.88L2.2 9.33l7-.61L12 2.25z"/></svg>
+        </div>
         <p class="testi-quote">"وفّرت على طبيبي وقتاً كبيراً — يذهب مباشرة للتقرير بدل تجميع المعلومات. التقرير احترافي جداً."</p>
         <div class="testi-author">
           <div class="testi-av av2">س</div>
@@ -815,7 +844,13 @@ body{
         </div>
       </div>
       <div class="testi-card">
-        <div class="testi-stars">★★★★★</div>
+        <div class="testi-stars" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.25l2.8 6.47 7 .61-5.33 4.66 1.62 6.88L12 16.94l-6.09 3.93 1.62-6.88L2.2 9.33l7-.61L12 2.25z"/></svg>
+          <svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.25l2.8 6.47 7 .61-5.33 4.66 1.62 6.88L12 16.94l-6.09 3.93 1.62-6.88L2.2 9.33l7-.61L12 2.25z"/></svg>
+          <svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.25l2.8 6.47 7 .61-5.33 4.66 1.62 6.88L12 16.94l-6.09 3.93 1.62-6.88L2.2 9.33l7-.61L12 2.25z"/></svg>
+          <svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.25l2.8 6.47 7 .61-5.33 4.66 1.62 6.88L12 16.94l-6.09 3.93 1.62-6.88L2.2 9.33l7-.61L12 2.25z"/></svg>
+          <svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.25l2.8 6.47 7 .61-5.33 4.66 1.62 6.88L12 16.94l-6.09 3.93 1.62-6.88L2.2 9.33l7-.61L12 2.25z"/></svg>
+        </div>
         <p class="testi-quote">"شجرة العائلة الصحية غيّرت نظرتي للوقاية — اكتشفت أنني في منطقة خطر وراثي للسكري وأجريت الفحص."</p>
         <div class="testi-author">
           <div class="testi-av av3">ع</div>
