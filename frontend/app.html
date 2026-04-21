@@ -1712,7 +1712,7 @@ async function apiCallMultipart(method, path, buildForm) {
     return fetch(API + path, opts);
   };
   let res = await runOnce(ACCESS_TOKEN).catch(() => null);
-  if (!res) return null;
+  if (!res) throw { status: 0, detail: 'تعذّر الاتصال بالخادم' };
   if (res.status === 401 && REFRESH_TOKEN) {
     const r = await fetch(API + '/auth/refresh', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -1728,7 +1728,7 @@ async function apiCallMultipart(method, path, buildForm) {
           localStorage.setItem('refresh_token', REFRESH_TOKEN);
         }
         res = await runOnce(ACCESS_TOKEN).catch(() => null);
-        if (!res) return null;
+        if (!res) throw { status: 0, detail: 'تعذّر الاتصال بالخادم' };
       }
     } else { logout(); return null; }
   }
@@ -1752,7 +1752,7 @@ async function apiCall(method, path, body, isForm) {
     opts.body = JSON.stringify(body);
   }
   let res = await fetch(API + path, opts).catch(() => null);
-  if (!res) return null;
+  if (!res) throw { status: 0, detail: 'تعذّر الاتصال بالخادم' };
   if (res.status === 401 && REFRESH_TOKEN) {
     const r = await fetch(API + '/auth/refresh', {
       method: 'POST', headers: {'Content-Type':'application/json'},
@@ -1765,7 +1765,7 @@ async function apiCall(method, path, body, isForm) {
         localStorage.setItem('access_token', ACCESS_TOKEN);
         opts.headers['Authorization'] = `Bearer ${ACCESS_TOKEN}`;
         res = await fetch(API + path, opts).catch(() => null);
-        if (!res) return null;
+        if (!res) throw { status: 0, detail: 'تعذّر الاتصال بالخادم' };
       }
     } else { logout(); return null; }
   }
