@@ -85,3 +85,45 @@ def parse_vlm_json(raw: str | dict[str, Any]) -> LabReportData:
             f"Failed to parse/validate VLM JSON output: {e}"
         ) from e
 
+def merge_lab_report_data_pages(reports: list[LabReportData]) -> LabReportData:
+    """
+    Merge multi-page VLM outputs into a single LabReportData object.
+    - Keeps first non-empty patient/metadata fields.
+    - Concatenates panels from all pages.
+    - Joins notes.
+    """
+    if not reports:
+        raise ExtractionResponseParseError("No parsed pages to merge.")
+    base = reports[0].model_copy(deep=True)
+    for r in reports[1:]:
+        # Fill missing patient fields
+        if not base.patient.name and r.patient.name:
+            base.patient.name = r.patient.name
+        if not base.patient.patient_id and r.patient.patient_id:
+            base.patient.patient_id = r.patient.patient_id
+        if not base.patient.date_of_birth and r.patient.date_of_birth:
+            base.patient.date_of_birth = r.patient.date_of_birth
+        if not base.patient.gender and r.patient.gender:
+            base.patient.gender = r.patient.gender
+        if not base.patient.age and r.patient.age:
+            base.patient.age = r.patient.age
+        # Fill missing metadata fields
+        if not base.metadata.report_date and r.metadata.report_date:
+            base.metadata.report_date = r.metadata.report_date
+        if not base.metadata.lab_name and r.metadata.lab_name:
+            base.metadata.lab_name = r.metadata.lab_name
+        if not base.metadata.ordering_physician and r.metadata.ordering_physician:
+            base.metadata.ordering_physician = r.metadata.ordering_physician
+        if not base.metadata.specimen_type and r.metadata.specimen_type:
+            base.metadata.specimen_type = r.metadata.specimen_type
+        if not base.metadata.collection_date and r.metadata.collection_date:
+            base.metadata.collection_date = r.metadata.collection_date
+        if not base.metadata.accession_number and r.metadata.accession_number:
+            base.metadata.accession_number = r.metadata.accession_number
+        # Append panels
+        if r.panels:
+            base.panels.extend(r.panels)
+        # Merge notes
+        if r.notes:
+            base.notes = f"{base.notes}\n{r.notes}".strip() if base.notes else r.notes
+
