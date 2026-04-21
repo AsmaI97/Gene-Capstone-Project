@@ -13,3 +13,4 @@ uharfbuzz
 Pillow
 pymupdf
 python-multipart
+pytest

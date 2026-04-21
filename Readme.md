@@ -35,6 +35,7 @@ python -m http.server 5500
 ## Documentation Index
 
 - [Deploy without GitHub (Railway + Netlify CLI)](docs/deploy-without-github.md)
+- [Health chat routing (selective RAG)](docs/health-chat-routing.md)
 - [Backend recap (post-cleanup)](docs/backend-recap.md)
 - [Full application architecture](docs/application-architecture.md)
 - [Frontend onboarding guide](docs/frontend.md)

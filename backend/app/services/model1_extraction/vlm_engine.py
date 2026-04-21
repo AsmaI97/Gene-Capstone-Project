@@ -2,6 +2,11 @@
 File: vlm_engine.py
 Purpose: VLM-powered lab report extraction, sanitization, and persistence flow.
 Used by: records extraction endpoint in `features/records_routes.py`.
+
+PDF uploads: each page is rendered with **selective text-based PII redaction**
+(`pdf_redaction.py`, PyMuPDF spans) — not fixed full-width header masks.
+Raster images still use `_mask_private_image_regions` until OCR-based redaction exists.
+See `docs/pdf-selective-redaction.md`.
 """
 
 from __future__ import annotations
@@ -26,7 +31,16 @@ from app.services.model1_extraction.exceptions import (
     ExtractionRequestError,
     ExtractionResponseParseError,
 )
-from app.services.model1_extraction.parser import LabReportData, parse_vlm_json
+from app.services.model1_extraction.parser import (
+    LabReportData,
+    merge_lab_report_data_pages,
+    parse_vlm_json,
+)
+from app.services.model1_extraction.pdf_redaction import (
+    get_redaction_debug_dir,
+    log_redaction_page_summary,
+    render_pdf_bytes_to_redacted_png_pages,
+)
 from app.services.model1_extraction.validator import (
     convert_lab_report_data_to_lab_records,
 )
@@ -88,67 +102,15 @@ def _sniff_image_content_type(data: bytes) -> str | None:
     return None
 
 
-def _pdf_bytes_to_png_bytes(pdf_bytes: bytes) -> bytes:
-    """
-    Rasterize PDF for the vision model: pages stacked top-to-bottom in one PNG.
-
-    VLM_PDF_MAX_PAGES: 0 or unset = all pages; any positive N = cap at N pages
-    (useful if the stacked image would exceed MAX_IMAGE_SIZE_MB or provider limits).
-    """
-    try:
-        import fitz  # PyMuPDF
-    except ImportError as exc:
-        raise ExtractionConfigError(
-            "PDF uploads require PyMuPDF. Install with: pip install pymupdf"
-        ) from exc
-
-    from PIL import Image
-
-    max_pages_cfg = _get_env_int("VLM_PDF_MAX_PAGES", 0)
-    zoom = max(1.0, _get_env_float("VLM_PDF_RENDER_ZOOM", 2.0))
-
-    doc = fitz.open(stream=pdf_bytes, filetype="pdf")
-    try:
-        page_count = doc.page_count
-        if page_count < 1:
-            raise ExtractionRequestError("PDF has no pages.")
-        if max_pages_cfg <= 0:
-            n = page_count
-        else:
-            n = min(page_count, max_pages_cfg)
-        mat = fitz.Matrix(zoom, zoom)
-        pil_pages: list[Image.Image] = []
-        for i in range(n):
-            page = doc.load_page(i)
-            pix = page.get_pixmap(matrix=mat, alpha=False)
-            pil_pages.append(Image.open(BytesIO(pix.tobytes("png"))).convert("RGB"))
-
-        if len(pil_pages) == 1:
-            out = BytesIO()
-            pil_pages[0].save(out, format="PNG", optimize=True)
-            return out.getvalue()
-
-        max_w = max(im.width for im in pil_pages)
-        total_h = sum(im.height for im in pil_pages)
-        combined = Image.new("RGB", (max_w, total_h), (255, 255, 255))
-        y = 0
-        for im in pil_pages:
-            combined.paste(im, (0, y))
-            y += im.height
-        out = BytesIO()
-        combined.save(out, format="PNG", optimize=True)
-        return out.getvalue()
-    finally:
-        doc.close()
-
-
-def normalize_lab_upload_to_image_bytes(
+def prepare_vlm_image_pages(
     data: bytes,
     content_type: str | None,
-) -> tuple[bytes, str, bool]:
+) -> list[tuple[bytes, str]]:
     """
-    PDFs and bare octet-stream uploads are converted or sniffed so downstream
-    steps always see a supported raster image type.
+    Normalize uploads into one or more raster images for the VLM.
+
+    - PDF: one PNG per page
+    - Raster image: a single (bytes, content_type) pair
     """
     max_mb = _get_env_int("MAX_IMAGE_SIZE_MB", 10)
     max_bytes = max_mb * 1024 * 1024
@@ -160,21 +122,45 @@ def normalize_lab_upload_to_image_bytes(
     ct = (content_type or "").split(";")[0].strip().lower()
 
     if _is_pdf_payload(data, ct):
-        png = _pdf_bytes_to_png_bytes(data)
-        if len(png) > max_bytes:
-            raise ExtractionRequestError(
-                f"Rendered PDF image exceeds max size ({max_mb}MB). "
-                "Raise MAX_IMAGE_SIZE_MB, lower VLM_PDF_RENDER_ZOOM, or set VLM_PDF_MAX_PAGES "
-                "to a positive page cap."
+        max_pages_cfg = _get_env_int("VLM_PDF_MAX_PAGES", 0)
+        zoom = max(1.0, _get_env_float("VLM_PDF_RENDER_ZOOM", 2.0))
+        try:
+            pages, plans = render_pdf_bytes_to_redacted_png_pages(
+                data,
+                zoom=zoom,
+                max_pages=max_pages_cfg,
+                debug_dir=get_redaction_debug_dir(),
             )
-        return png, "image/png", True
+        except ExtractionRequestError:
+            raise
+        except Exception as exc:
+            raise ExtractionConfigError(
+                f"PDF selective redaction failed: {exc}. Ensure PyMuPDF is installed."
+            ) from exc
+        if not pages:
+            raise ExtractionRequestError("PDF has no pages.")
+        for plan in plans:
+            log_redaction_page_summary(plan)
+        for png in pages:
+            if len(png) > max_bytes:
+                raise ExtractionRequestError(
+                    f"A single rendered PDF page exceeds max size ({max_mb}MB). "
+                    "Raise MAX_IMAGE_SIZE_MB, lower VLM_PDF_RENDER_ZOOM, or set VLM_PDF_MAX_PAGES."
+                )
+        return [(png, "image/png") for png in pages]
 
     if not ct or ct == "application/octet-stream":
         sniffed = _sniff_image_content_type(data)
         if sniffed:
             ct = sniffed
 
-    return data, ct, False
+    if not ct or ct == "application/octet-stream":
+        raise ExtractionRequestError(
+            "Could not determine image type. Provide a supported image Content-Type "
+            "or upload a PDF."
+        )
+
+    return [(data, ct)]
 
 
 def _mask_private_image_regions(
@@ -182,8 +168,18 @@ def _mask_private_image_regions(
     content_type: str,
 ) -> tuple[bytes, str]:
     """
-    Strict privacy masking before sending image to the VLM provider.
-    Masks likely-PII regions (header/footer) in the report.
+    Privacy masking before sending image to the VLM provider.
+
+    Full-width header masking was removing **report/collection dates**, which are often
+    printed in the **center** band under the lab letterhead. We mask **left and right
+    header strips** (typical patient name / ID / DOB columns) plus the **footer**, and
+    leave the middle of the header unmasked so dates stay visible.
+
+    Env (optional tuning):
+      VLM_PII_MASK_TOP_RATIO — header band height (default 0.20)
+      VLM_PII_MASK_HEADER_SIDE_RATIO — each side strip as fraction of width (default 0.38)
+      VLM_PII_MASK_HEADER_CENTER_MIN_RATIO — minimum center column kept clear (default 0.22)
+      VLM_PII_MASK_BOTTOM_RATIO — footer height (default 0.08)
     """
     try:
         from PIL import Image, ImageDraw  # type: ignore
@@ -197,19 +193,21 @@ def _mask_private_image_regions(
         width, height = working.size
         draw = ImageDraw.Draw(working)
 
-        top_ratio = _get_env_float("VLM_PII_MASK_TOP_RATIO", 0.18)
+        top_ratio = _get_env_float("VLM_PII_MASK_TOP_RATIO", 0.20)
         footer_ratio = _get_env_float("VLM_PII_MASK_BOTTOM_RATIO", 0.08)
-        corner_ratio = _get_env_float("VLM_PII_MASK_CORNER_RATIO", 0.32)
+        side_ratio = _get_env_float("VLM_PII_MASK_HEADER_SIDE_RATIO", 0.38)
+        center_min = _get_env_float("VLM_PII_MASK_HEADER_CENTER_MIN_RATIO", 0.22)
 
-        top_h = int(height * top_ratio)
-        footer_h = int(height * footer_ratio)
-        right_w = int(width * corner_ratio)
+        top_h = max(1, int(height * top_ratio))
+        footer_h = max(1, int(height * footer_ratio))
+        max_side_w = max(0, (width * (1.0 - center_min)) / 2.0)
+        side_w = int(min(width * side_ratio, max_side_w))
 
-        # Header area (patient name, MRN, DOB are commonly here)
-        draw.rectangle([(0, 0), (width, top_h)], fill="black")
-        # Top-right metadata block (IDs/accession numbers are often here)
-        draw.rectangle([(width - right_w, 0), (width, int(height * 0.35))], fill="black")
-        # Footer/signature area (often has identifying details)
+        # Left / right header strips only (preserve center for report date, accession, etc.)
+        if side_w > 0 and top_h > 0:
+            draw.rectangle([(0, 0), (side_w, top_h)], fill="black")
+            draw.rectangle([(width - side_w, 0), (width, top_h)], fill="black")
+        # Footer / signature band
         draw.rectangle([(0, height - footer_h), (width, height)], fill="black")
 
         out = BytesIO()
@@ -295,36 +293,17 @@ def validate_image_bytes(image_bytes: bytes, content_type: str | None) -> None:
         )
 
 
-async def extract_lab_report_from_image(
-    image_bytes: bytes,
-    content_type: str,
-    extra_instructions: str | None = None,
-    context: str | None = None,
-    progress_callback: Optional[Callable[[str, str], None]] = None,
+async def _extract_lab_report_vlm_single_image(
+    *,
+    safe_image_bytes: bytes,
+    safe_content_type: str,
+    extra_instructions: str | None,
+    context: str | None,
+    progress_callback: Optional[Callable[[str, str], None]],
+    page_index: int,
+    page_total: int,
 ) -> LabReportData:
-    """
-    Extract the raw VLM JSON structure from a lab report image.
-    Accepts common image types or PDF (rasterized server-side).
-    """
-    image_bytes, content_type, from_pdf = normalize_lab_upload_to_image_bytes(
-        image_bytes, content_type
-    )
-    if from_pdf:
-        _emit_progress(
-            progress_callback,
-            "pdf_rasterize",
-            "Rasterized PDF to PNG for analysis",
-        )
-
-    _emit_progress(progress_callback, "validate_input", "Validated image payload")
-    validate_image_bytes(image_bytes=image_bytes, content_type=content_type)
-
-    _emit_progress(progress_callback, "mask_pii", "Masked private data before VLM call")
-    safe_image_bytes, safe_content_type = _mask_private_image_regions(
-        image_bytes=image_bytes,
-        content_type=content_type,
-    )
-
+    """Run one VLM request on an already-masked raster page."""
     client = get_client()
     prompt = load_prompt("lab_report")
 
@@ -339,8 +318,13 @@ async def extract_lab_report_from_image(
     max_tokens = _get_env_int("VLM_MAX_TOKENS", 8192)
     temperature = _get_env_float("VLM_TEMPERATURE", 0.1)
 
+    if page_total > 1:
+        infer_label = f"VLM extraction page {page_index + 1} of {page_total}"
+    else:
+        infer_label = "Sent masked report to VLM"
+
     try:
-        _emit_progress(progress_callback, "vlm_inference", "Sent masked report to VLM")
+        _emit_progress(progress_callback, "vlm_inference", infer_label)
         response = await client.chat.completions.create(
             model=model,
             temperature=temperature,
@@ -367,11 +351,88 @@ async def extract_lab_report_from_image(
         ) from e
 
     raw = response.choices[0].message.content
-    logger.info("VLM raw response: %s", raw)
+    logger.info("VLM raw response (page %s/%s): %s", page_index + 1, page_total, raw)
     _emit_progress(progress_callback, "parse_response", "Parsed VLM JSON response")
-    parsed = parse_vlm_json(raw)
-    _emit_progress(progress_callback, "sanitize_output", "Removed personal identifiers from parsed payload")
-    return _sanitize_extracted_patient_data(parsed)
+    return parse_vlm_json(raw)
+
+
+async def extract_lab_report_from_image(
+    image_bytes: bytes,
+    content_type: str,
+    extra_instructions: str | None = None,
+    context: str | None = None,
+    progress_callback: Optional[Callable[[str, str], None]] = None,
+) -> LabReportData:
+    """
+    Extract the raw VLM JSON structure from a lab report image.
+    Accepts common image types or PDF (rasterized server-side, one VLM call per page).
+    """
+    raw_upload = image_bytes
+    raw_ct = content_type
+    pages = prepare_vlm_image_pages(image_bytes, content_type)
+
+    is_pdf = _is_pdf_payload(raw_upload, (raw_ct or "").split(";")[0].strip().lower())
+    if is_pdf:
+        _emit_progress(
+            progress_callback,
+            "pdf_rasterize",
+            f"Rasterized PDF to {len(pages)} page(s) with selective text-based PII redaction",
+        )
+
+    _emit_progress(progress_callback, "validate_input", "Validated image payload")
+
+    reports: list[LabReportData] = []
+    for idx, (page_bytes, page_ct) in enumerate(pages):
+        validate_image_bytes(image_bytes=page_bytes, content_type=page_ct)
+
+        if is_pdf:
+            safe_image_bytes, safe_content_type = page_bytes, page_ct
+            _emit_progress(
+                progress_callback,
+                "mask_pii",
+                "PDF PII redaction applied per page (no fixed image mask)"
+                + (f" — page {idx + 1}/{len(pages)}" if len(pages) > 1 else ""),
+            )
+        else:
+            _emit_progress(
+                progress_callback,
+                "mask_pii",
+                "Masked private data before VLM call (raster image strip mask)"
+                + (f" (page {idx + 1}/{len(pages)})" if len(pages) > 1 else ""),
+            )
+            safe_image_bytes, safe_content_type = _mask_private_image_regions(
+                image_bytes=page_bytes,
+                content_type=page_ct,
+            )
+
+        page_ctx_parts: list[str] = []
+        if context:
+            page_ctx_parts.append(context)
+        if len(pages) > 1:
+            page_ctx_parts.append(
+                f"This image is page {idx + 1} of {len(pages)} of the same laboratory report. "
+                "Extract every test result visible on this page only."
+            )
+        page_context = "\n".join(page_ctx_parts) if page_ctx_parts else ""
+
+        parsed = await _extract_lab_report_vlm_single_image(
+            safe_image_bytes=safe_image_bytes,
+            safe_content_type=safe_content_type,
+            extra_instructions=extra_instructions,
+            context=page_context or None,
+            progress_callback=progress_callback,
+            page_index=idx,
+            page_total=len(pages),
+        )
+        reports.append(parsed)
+
+    merged = merge_lab_report_data_pages(reports)
+    _emit_progress(
+        progress_callback,
+        "sanitize_output",
+        "Removed personal identifiers from parsed payload",
+    )
+    return _sanitize_extracted_patient_data(merged)
 
 
 async def extract_convert_store_lab_report(
