@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 import re
+import logging
 from datetime import date, datetime
 from typing import Iterable
 from uuid import uuid4
@@ -19,6 +20,8 @@ from backend.app.services.model1_extraction.parser import (
     LabReportData,
     ResultFlag,
 )
+
+logger = logging.getLogger(__name__)
 
 
 _NUM_RE = re.compile(r"[-+]?(?:\d+\.\d+|\d+|\.\d+)(?:[eE][-+]?\d+)?")
@@ -243,8 +246,14 @@ def convert_lab_report_data_to_lab_records(
         lab_report.metadata.collection_date
     )
     if test_date is None:
-        raise ExtractionValidationError(
-            "Cannot parse report date from metadata.report_date/collection_date"
+        # Do not fail the whole upload when the model extracts an unusual/locale-specific
+        # date format; keep records storable for insights/report generation.
+        test_date = date.today()
+        logger.warning(
+            "Could not parse report/collection date (%r, %r); using today's date %s",
+            lab_report.metadata.report_date,
+            lab_report.metadata.collection_date,
+            test_date.isoformat(),
         )
 
     records: list[LabRecord] = []
