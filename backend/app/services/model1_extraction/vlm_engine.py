@@ -232,9 +232,14 @@ def get_client() -> AsyncOpenAI:
     if _client is not None:
         return _client
 
-    api_key = _get_env_str("OPENAI_API_KEY", "")
+    # VLM now prefers a dedicated Groq key, while keeping OPENAI_API_KEY
+    # as backward-compatible fallback for existing deployments.
+    api_key = _get_env_str("GROQ_API_KEY", "") or _get_env_str("OPENAI_API_KEY", "")
     if not api_key:
-        raise ExtractionConfigError("OPENAI_API_KEY is not configured.")
+        raise ExtractionConfigError(
+            "VLM API key is not configured. Set GROQ_API_KEY (preferred) "
+            "or OPENAI_API_KEY (legacy fallback)."
+        )
 
     base_url = _get_env_str(
         "OPENAI_BASE_URL", "https://api.groq.com/openai/v1"

@@ -29,6 +29,7 @@ From the **repository root** (where `main.py` and `requirements.txt` live):
    - `SUPABASE_URL`
    - `SUPABASE_KEY`
    - `OPENAI_API_KEY`
+   - `GROQ_API_KEY` (preferred for VLM extraction)
    - `CLAUDE_API_KEY`
    - Optional: copy any extra keys from your local `.env` (VLM / PDF settings, etc.)
 4. Start command is defined in [railway.toml](../railway.toml):
