@@ -127,3 +127,5 @@ def merge_lab_report_data_pages(reports: list[LabReportData]) -> LabReportData:
         if r.notes:
             base.notes = f"{base.notes}\n{r.notes}".strip() if base.notes else r.notes
 
+    return base
+
