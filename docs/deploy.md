@@ -45,10 +45,10 @@ Repeat `railway up` whenever you change backend code.
 
 ### A) Set API URL
 
-Edit [frontend/api-config.js](../frontend/api-config.js) and set `window.SEHHATI_API_BASE` to your Railway HTTPS base URL (no trailing slash), for example:
+Edit [frontend/api-config.js](../frontend/api-config.js) and set `window.GENE_API_BASE` to your Railway HTTPS base URL (no trailing slash), for example:
 
 ```javascript
-window.SEHHATI_API_BASE = 'https://your-service.up.railway.app';
+window.GENE_API_BASE = 'https://your-service.up.railway.app';
 ```
 
 [frontend/app.html](../frontend/app.html) loads this file before the main script and uses it as `API`.
