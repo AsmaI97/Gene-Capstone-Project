@@ -13,6 +13,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
+from app.pipeline.chat_pipeline import run_index_pipeline
 from app.api.auth_dependencies import get_current_user_id, require_same_user
 from app.features.common import trigger_insights_refresh
 from app.repositories.data_repo import get_supabase
@@ -63,4 +64,5 @@ def add_symptom(
         raise HTTPException(status_code=500, detail="فشل تسجيل العرض")
 
     refresh = trigger_insights_refresh(user_id, source="symptom_write")
+    from app.pipeline.chat_pipeline import run_index_pipeline
     return {"sym_id": sym_id, "message": f"تم تسجيل {body.name_ar}", "insights_refreshed": refresh}

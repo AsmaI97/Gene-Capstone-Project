@@ -49,7 +49,7 @@ def validate_chat_response(
     #             return False, "general_path_must_not_use_evidence"
     #     return True, None
 
-    if not _has_any_citation(response):
+    if require_record_citations and not _has_any_citation(response):
         return False, "missing_citations"
 
     invalid = _find_invalid_citation_ids(response, context)

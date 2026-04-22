@@ -18,11 +18,15 @@ from app.domain.schemas import PatientContext
 from app.repositories.data_repo import get_supabase
 
 # ── OpenAI Client ─────────────────────────────────────────
-client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
+# client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
 EMBED_MODEL = "text-embedding-3-small"
 EMBED_DIM   = 1536
 
-
+def _get_embed_client() -> OpenAI:
+    return OpenAI(
+        api_key=os.environ.get("OPENAI_API_KEY", ""),
+        base_url="https://api.openai.com/v1"
+    )
 # ═══════════════════════════════════════════════════════════
 # 1 — Embed Text
 # ═══════════════════════════════════════════════════════════
@@ -32,7 +36,7 @@ def embed_text(text: str) -> list[float]:
     يحول نص لـ vector بـ 1536 رقم.
     يُستخدم لتحويل السجلات والأسئلة.
     """
-    response = client.embeddings.create(
+    response = _get_embed_client().embeddings.create(
         model=EMBED_MODEL,
         input=text,
     )

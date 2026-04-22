@@ -13,6 +13,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
+from app.pipeline.chat_pipeline import run_index_pipeline
 from app.api.auth_dependencies import get_current_user_id, require_same_user, row_belongs_to_user
 from app.features.common import recalculate_family_risk
 from app.repositories.data_repo import get_supabase
@@ -69,6 +70,7 @@ def add_family_condition(
         raise HTTPException(status_code=500, detail="فشل إضافة الحالة العائلية")
 
     recalc = recalculate_family_risk(user_id)
+    run_index_pipeline(user_id)
     return {"fam_id": fam_id, "message": f"تم إضافة {body.condition_ar}", "risk_recalculated": recalc}
 
 

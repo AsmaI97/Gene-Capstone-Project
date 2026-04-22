@@ -13,6 +13,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
+from app.pipeline.chat_pipeline import run_index_pipeline
 from app.api.auth_dependencies import get_current_user_id, require_same_user, row_belongs_to_user
 from app.features.common import trigger_insights_refresh
 from app.repositories.data_repo import get_supabase
@@ -84,6 +85,7 @@ def add_medication(
         raise HTTPException(status_code=500, detail="فشل إضافة الدواء")
 
     refresh = trigger_insights_refresh(user_id, source="medication_write")
+    run_index_pipeline(user_id)
     return {"med_id": med_id, "message": f"تم إضافة {body.name_ar}", "insights_refreshed": refresh}
 
 
@@ -220,6 +222,7 @@ def refill_medication(med_id: str, current_user_id: str = Depends(get_current_us
     user_res = sb.table("medications").select("user_id").eq("id", med_id).limit(1).execute()
     owner_id = user_res.data[0]["user_id"] if user_res.data else current_user_id
     refresh = trigger_insights_refresh(owner_id, source="medication_refill")
+    run_index_pipeline(owner_id)
     return {"message": "تم تجديد الدواء", "date": today, "insights_refreshed": refresh}
 
 
@@ -233,4 +236,5 @@ def stop_medication(med_id: str, current_user_id: str = Depends(get_current_user
     user_res = sb.table("medications").select("user_id").eq("id", med_id).limit(1).execute()
     owner_id = user_res.data[0]["user_id"] if user_res.data else current_user_id
     refresh = trigger_insights_refresh(owner_id, source="medication_stop")
+    run_index_pipeline(owner_id)
     return {"message": "تم إيقاف الدواء", "end_date": today, "insights_refreshed": refresh}

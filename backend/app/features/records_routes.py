@@ -10,6 +10,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
+from app.pipeline.chat_pipeline import run_index_pipeline
 from app.api.auth_dependencies import get_current_user_id, require_same_user
 from app.features.common import trigger_insights_refresh
 from app.repositories.data_repo import get_supabase
@@ -117,6 +118,7 @@ async def extract_record_from_image(
         )
 
     refresh = trigger_insights_refresh(user_id, source="lab_report_extract")
+    run_index_pipeline(user_id)
     return {
         "message": "Lab report extracted and saved",
         "saved_records": len(records),
