@@ -64,5 +64,5 @@ def add_symptom(
         raise HTTPException(status_code=500, detail="فشل تسجيل العرض")
 
     refresh = trigger_insights_refresh(user_id, source="symptom_write")
-    from app.pipeline.chat_pipeline import run_index_pipeline
+    run_index_pipeline(user_id)
     return {"sym_id": sym_id, "message": f"تم تسجيل {body.name_ar}", "insights_refreshed": refresh}
