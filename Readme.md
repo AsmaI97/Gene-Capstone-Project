@@ -381,11 +381,11 @@ Set all `.env` variables in Railway Dashboard → Variables.
 
 ## 👥 Team
 
-| Member                | Role            | Focus Areas                                                                         |
-| --------------------- | --------------- | ----------------------------------------------------------------------------------- |
-| **Alanoud Alqahtani** | AI & Backend    | Backend development, system architecture, AI models modifications, and file updates |
-| **Asma Alarfaj**      | AI & Deployment | Model 1 (VLM extraction), Model 4 (Doctor Report), deployment setup                 |
-| **Faisal Balkhair**   | AI & Database   | Model 2 (RAG Chat), Model 3 (Insights Engine), database design & integration        |
+| Member                | Role            | Focus Areas                                                                                                                        |
+| --------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| **Alanoud Alqahtani** | AI & Backend    | Model 2 (RAG Chat), Model 3 (Insights Engine), Backend development, system architecture, AI models modifications, and file updates |
+| **Asma Alarfaj**      | AI & Deployment | Model 1 (VLM extraction), Model 4 (Doctor Report), deployment setup                                                                |
+| **Faisal Balkhair**   | AI & Database   | Model 2 (RAG Chat), Model 3 (Insights Engine), database design & integration                                                       |
 
 ---
 
